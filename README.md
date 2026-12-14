@@ -35,7 +35,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 | Codex hooks（状态 + 原生审批往返） | ✅ 已实现，9 项 helper 测试 | 按 Codex Hooks 官方输出契约返回 allow/deny；需在 Codex `/hooks` 中信任 |
 | Antigravity hooks（状态 + 只读提问提示） | ✅ 已实现 | Antigravity hooks 不支持回写决策，审批/回答保留在原生端，UI 如实呈现 |
 | 自动发现 / 用量采集（Codex rollout、Antigravity 配额、DSH 账本） | ✅ 已实现 | 三个数据源均已完成并真机验证：Codex（5h/7d 额度）、DSH（滚动 24h/7d ¥ 花费、token 与调用次数）、Antigravity（`agy.exe usage --json`，Gemini 5h/7d + Claude/GPT 5h/7d；需 CLI ≥ 1.5.22，单次 10s 硬超时、60s 轮询，失败约 8s 后重试，缺失/未登录静默跳过） |
-| 精确跳转（Codex 深链 / DSH 页面定向 / VS Code 系列终端 / Antigravity / 终端回退） | ✅ 已实现，真实 VS Code 宿主验证通过 | VS Code 系列集成终端通过 [VS Code 扩展](./packages/vscode-ext/README.md) 回到对应终端：扩展宿主有 `VSCODE_IPC_HOOK_CLI` 时按窗口精确路由，缺失时回退为「先到窗口按 cwd/终端名匹配」；真实 VS Code 1.150 窗口已验证激活、长轮询、收到 target 与 ack。Windows Terminal / WezTerm / conhost 提供应用级终端激活回退；Windows Terminal 精确 tab 桥待做 |
+| 精确跳转（Codex 深链 / DSH 页面定向 / VS Code 系列终端 / Antigravity / 终端回退） | ✅ 已实现，真实 VS Code 宿主与集成终端验证通过 | VS Code 系列集成终端通过 [VS Code 扩展](./packages/vscode-ext/README.md) 回到对应终端：扩展宿主有 `VSCODE_IPC_HOOK_CLI` 时按窗口精确路由，缺失时回退为「先到窗口按 cwd/终端名匹配」；真实 VS Code 1.150 窗口已验证激活、长轮询、收到 target 与 ack，并在打开真实集成终端后验证 `matched by only-terminal; revealing terminal` → ack、实机截屏确认终端面板显示。Windows Terminal / WezTerm / conhost 提供应用级终端激活回退；Windows Terminal 精确 tab 桥待做 |
 | Windows 系统通知 Toast | ✅ 已实现 | 新审批/提问/计划、任务完成、出错时发送；可在设置关闭；中英文案跟随语言 |
 | 全屏自动隐藏与静默 | ✅ 已实现 | 前台全屏应用时隐藏岛并暂停提示音/自动展开，退出后恢复 |
 | 安静时段与 Glance 完成模式 | ✅ 已实现 | 安静时段（可跨午夜）内不响铃、不自动展开、不发通知；Glance 模式下完成只显示淡绿色提示，不响铃/不弹通知 |

@@ -28,6 +28,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (verified redirect resolution: current 0.5.0 → latest tag 0.4.1 before the
   0.5.0 release was published).
 
+### Verified — real VS Code integrated terminal reveal
+
+- Two-pass real VS Code 1.150.0 E2E (isolated profile, real WinIsland core):
+  without terminals the target was acknowledged with
+  `no terminal available ... acknowledging target without switching`; after
+  opening a real integrated terminal with `Ctrl+Shift+\`` a second Codex
+  target was delivered and the OutputChannel logged
+  `terminal "cmd" (matched by only-terminal); revealing terminal` followed by
+  `acknowledged`. A desktop capture confirmed the bottom terminal panel was
+  displayed and the WinIsland capsule showed "1 个会话工作中".
+- Still open: multi-terminal cwd/name priority, non-empty
+  `VSCODE_IPC_HOOK_CLI` multi-window precise routing, other VS Code-family
+  IDEs, non-Windows.
+
 ## [0.4.1] — 2026-12-15
 
 ### Changed — closer to Vibe Island's capsule and panel
