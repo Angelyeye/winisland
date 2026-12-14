@@ -45,6 +45,9 @@ jobs:
         working-directory: packages/dsh-plugin
         run: node --test
 
+      - name: VS Code extension tests
+        working-directory: packages/vscode-ext
+        run: node --test
+
       - name: Build debug app
         run: cargo build -p winisland
-

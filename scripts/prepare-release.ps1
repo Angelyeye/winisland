@@ -23,6 +23,9 @@ if (-not $SkipWeb) {
 
 Write-Host '== helper release build ==' -ForegroundColor Cyan
 cargo build --release -p winisland-hook
+Write-Host '== VS Code extension package ==' -ForegroundColor Cyan
+Push-Location (Join-Path $root 'packages/vscode-ext')
+try { node scripts/build-vsix.mjs } finally { Pop-Location }
 $sidecarDir = Join-Path $root 'crates/app/binaries'
 New-Item -ItemType Directory -Force $sidecarDir | Out-Null
 Copy-Item (Join-Path $root 'target/release/winisland-hook.exe') `
@@ -52,6 +55,8 @@ Copy-Item (Join-Path $root 'target/release/winisland-hook.exe') $stage
 foreach ($doc in 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
   Copy-Item (Join-Path $root $doc) $stage
 }
+$vsix = Get-ChildItem (Join-Path $root 'packages/vscode-ext/dist/*.vsix') -ErrorAction SilentlyContinue
+foreach ($file in $vsix) { Copy-Item $file.FullName $stage -Force; Copy-Item $file.FullName $artifacts -Force }
 $zip = Join-Path $artifacts "WinIsland-$version-windows-x64-portable.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path $stage -DestinationPath $zip
@@ -63,4 +68,3 @@ if (-not $PortableOnly) {
 }
 Write-Host 'Artifacts:' -ForegroundColor Green
 Get-ChildItem $artifacts | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
-

@@ -1,0 +1,60 @@
+{
+  "name": "winisland-vscode",
+  "displayName": "WinIsland",
+  "description": "Jump from WinIsland back to the VS Code-family terminal where your coding agent is running.",
+  "version": "0.1.0",
+  "publisher": "winisland",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "winisland",
+    "terminal",
+    "navigation",
+    "agent",
+    "productivity"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "WinIsland only reads its local connection file and reveals existing terminals; it does not run workspace code."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "WinIsland needs the local VS Code window's terminals and VSCODE_IPC_HOOK_CLI."
+    }
+  },
+  "contributes": {
+    "configuration": {
+      "title": "WinIsland",
+      "properties": {
+        "winisland.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable polling WinIsland and jumping back to the matching terminal in this window."
+        },
+        "winisland.connectionFile": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "description": "Path to WinIsland's connection.json. Leave empty to use %LOCALAPPDATA%\\WinIslandData\\connection.json."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "build:vsix": "node scripts/build-vsix.mjs"
+  }
+}

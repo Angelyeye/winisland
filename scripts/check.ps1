@@ -17,5 +17,8 @@ Write-Host '== dsh plugin: node --test ==' -ForegroundColor Cyan
 Push-Location packages/dsh-plugin
 try { node --test } finally { Pop-Location }
 
-Write-Host 'All checks passed.' -ForegroundColor Green
+Write-Host '== vscode extension: node --test ==' -ForegroundColor Cyan
+Push-Location packages/vscode-ext
+try { node --test } finally { Pop-Location }
 
+Write-Host 'All checks passed.' -ForegroundColor Green

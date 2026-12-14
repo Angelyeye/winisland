@@ -77,6 +77,24 @@ dsh plugin --profile web add "link:C:/WinIslandData/dsh-plugin"
 
 范围授权、计划审阅以及带 `intent` 的特殊问题继续在 DSH 原生端处理。
 
+### VS Code 系列集成终端（跳回对应终端）
+
+VS Code / Cursor / Windsurf / Antigravity IDE 的集成终端里运行 Agent 时，
+安装随发布包提供的 `winisland-vscode-0.1.0.vsix`：
+
+```powershell
+code --install-extension winisland-vscode-0.1.0.vsix
+# Cursor / Windsurf：使用各自的 CLI（cursor / windsurf），或手动复制到
+# %USERPROFILE%\.vscode\extensions\winisland.winisland-vscode-0.1.0\
+```
+
+重启编辑器。之后在岛上点 **跳转**，WinIsland 会把请求只投递给包含该会话终端
+的那个编辑器窗口；扩展按 cwd / 终端名优先匹配终端并切过去。设置项：
+`winisland.enabled`、`winisland.connectionFile`（默认
+`%LOCALAPPDATA%\WinIslandData\connection.json`）。它只访问本机回环地址，
+不会上传任何内容。详见
+[packages/vscode-ext/README.md](../packages/vscode-ext/README.md)。
+
 ## 3. 日常使用
 
 ### 收起态小岛
@@ -147,6 +165,13 @@ dsh plugin --profile web add "link:C:/WinIslandData/dsh-plugin"
 - 左键单击托盘图标：展开 / 收起面板。
 - 右键菜单：**展开 / 收起面板**、**打开数据目录**、**退出 WinIsland**。
 - 退出时会清理 `connection.json`；未完成的待处理请求在下次启动时按状态恢复。
+
+### 通知与全屏
+
+- 新的审批 / 提问 / 计划、任务完成或出错时，会发送 Windows 系统通知（标题与
+  会话相关，正文为摘要）；可在 **设置 → 体验 → 系统通知** 中关闭。
+- 当前台有全屏应用（游戏、演示、全屏视频等）覆盖整个显示器时，岛会自动隐藏、
+  暂停提示音与自动展开；退出全屏后恢复显示。全屏判定不把桌面外壳当作全屏应用。
 
 ## 4. 隐私与数据
 

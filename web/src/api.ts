@@ -55,9 +55,11 @@ export const api = {
 export const EVENTS = {
   snapshot: 'winisland://snapshot',
   expanded: 'winisland://expanded',
+  quiet: 'winisland://quiet',
 } as const;
 
 export const listeners = {
   snapshot: (handler: (snapshot: AppSnapshot) => void) => on<AppSnapshot>(EVENTS.snapshot, handler),
   expanded: (handler: (expanded: boolean) => void) => on<boolean>(EVENTS.expanded, handler),
+  quiet: (handler: (quiet: boolean) => void) => on<boolean>(EVENTS.quiet, handler),
 };

@@ -23,15 +23,17 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 | 计划审阅（Markdown + 反馈） | ✅ 已实现 | 审批 / 拒绝 / 附反馈 / 交回客户端 |
 | 完成摘要（安全 Markdown） | ✅ 已实现 | 长回复折叠展开；未读标记 |
 | 用量面板与阈值提醒状态机 | ✅ 已实现 | 默认 80%、最多 6 档、100% 必报、重置提醒、每周期一次、重启不重放；**Codex 5h/7d 已从本地 rollout 自动读取**；Antigravity/DSH 采集器进行中 |
-| 设置（中/英、面板、显示、提示音、减弱动效、开机自启、数据目录） | ✅ 已实现 | 中英双语、跟随系统字体的深色玻璃主题 |
+| 设置（中/英、面板、显示、提示音、系统通知、减弱动效、开机自启、数据目录） | ✅ 已实现 | 中英双语、跟随系统字体的深色玻璃主题 |
 | 托盘 / 单实例 / 日志 / 开机自启 | ✅ 已实现 | 左键托盘切换展开，右键菜单可开数据目录或退出 |
 | Agent 集成管理（安装 / 更新 / 卸载 / 状态） | ✅ Codex、Antigravity | 设置页一键管理；保留其他用户 hooks、写前备份、拒绝改写含注释的配置；DSH 按插件流程安装 |
 | DSH 插件（事件 + 审批 + 提问 + 延后提问 + 跳回） | ✅ 已实现，58 项自动测试 | `packages/dsh-plugin`；真实 DSH profile 安装验证待做 |
 | Codex hooks（状态 + 原生审批往返） | ✅ 已实现，9 项 helper 测试 | 按 Codex Hooks 官方输出契约返回 allow/deny；需在 Codex `/hooks` 中信任 |
 | Antigravity hooks（状态 + 只读提问提示） | ✅ 已实现 | Antigravity hooks 不支持回写决策，审批/回答保留在原生端，UI 如实呈现 |
 | 自动发现 / 用量采集（Codex rollout、Antigravity 配额、DSH 账本） | 🚧 部分 | Codex rollout 解析已完成并在真机验证；Antigravity / DSH 采集器待接入 |
-| 精确跳转（Codex 深链 / DSH 页面定向 / 终端 tab / VS Code 扩展） | 🚧 部分 | Codex 深链、DSH 导航队列、Antigravity 窗口激活已实现；终端/IDE 桥与 VS Code 扩展进行中 |
-| Windows 通知 Toast、全屏自动隐藏、WSL、SSH Remote、Bark、扩展系统 | 🚧 路线图 | 见 [ROADMAP.md](./docs/ROADMAP.md) |
+| 精确跳转（Codex 深链 / DSH 页面定向 / VS Code 系列终端 / Antigravity） | ✅ 已实现，60 项扩展测试 | VS Code 系列集成终端通过 [VS Code 扩展](./packages/vscode-ext/README.md) 回到对应终端（按 `VSCODE_IPC_HOOK_CLI` 路由窗口）；Windows Terminal 精确 tab 桥待做 |
+| Windows 系统通知 Toast | ✅ 已实现 | 新审批/提问/计划、任务完成、出错时发送；可在设置关闭；中英文案跟随语言 |
+| 全屏自动隐藏与静默 | ✅ 已实现 | 前台全屏应用时隐藏岛并暂停提示音/自动展开，退出后恢复；安静时段与 Glance 模式待做 |
+| WSL、SSH Remote、Bark、扩展系统、自动更新 | 🚧 路线图 | 见 [ROADMAP.md](./docs/ROADMAP.md) |
 
 <p>
   <img src="docs/assets/preview-pill.png" width="392" alt="收起态灵动岛" />
@@ -84,13 +86,13 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ```
 crates/
-  core/       协议、reducer、SQLite、用量告警、engine、适配器、HTTP/命名管道服务（Rust，116 项单测）
+  core/       协议、reducer、SQLite、用量告警、engine、适配器、HTTP/命名管道服务（Rust，119 项单测）
   helper/     winisland-hook.exe：Codex / Antigravity hooks 桥（无控制台窗口，fail-open）
-  app/        Tauri 2 桌面壳：灵动岛窗口、托盘、单实例、命令、日志
+  app/        Tauri 2 桌面壳：灵动岛窗口、托盘、单实例、系统通知、全屏隐藏、命令、日志（5 项集成测试）
 web/          React 19 + TypeScript + Vite + Zustand 界面（中 / 英）
 packages/
   dsh-plugin/ DeepSeek Harness Cordis 插件（host + relay + web client + 安装生成器，58 项测试）
-  vscode-ext/ （规划中）终端跳转扩展
+  vscode-ext/ VS Code 系列「跳回终端」扩展（editor 导航队列长轮询，60 项测试 + VSIX 打包）
 docs/         PRD、技术方案、分期计划、参考与许可边界、用户指南
 scripts/      gen_icons.py、check.ps1（本地全量检查）、prepare-release.ps1（安装包/便携包）
 .github/      CI（windows-latest）与 tag 触发的 Release 构建
@@ -132,8 +134,9 @@ cargo run -p winisland
 运行测试：
 
 ```powershell
-cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（130 项）
+cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（133 项）
 cd packages/dsh-plugin; node --test
+cd ../vscode-ext; node --test   # VS Code 跳转扩展（60 项）
 # 一次跑完前端构建 + Rust + 插件：pwsh scripts/check.ps1
 ```
 
@@ -159,6 +162,7 @@ cd packages/dsh-plugin; node --test
   插件包会读取 `%LOCALAPPDATA%\WinIslandData\connection.json`，无需手工填 token。审批、普通提问与延后提问可在岛内处理；范围授权、计划审阅与带 `intent` 的问题留在 DSH 原生端；跳回需要 DSH 页面打开。
 - **Codex**：打开 **设置 → Agent 接入 → Codex → 安装**，WinIsland 会把托管条目合并进 `$CODEX_HOME/hooks.json`（保留其他 hooks、写前备份），随后在 Codex `/hooks` 或桌面版「设置 → Hooks」中信任条目。支持全部事件映射与 `PermissionRequest` 审批往返。
 - **Antigravity**：在 **设置 → Agent 接入 → Antigravity → 安装** 写入 `~/.gemini/config/hooks.json` 的 `winisland-antigravity` 命名定义并重启 Antigravity。Antigravity hooks 不能回写决策，审批与回答继续在 Antigravity 原生界面完成。
+- **VS Code / Cursor / Windsurf / Antigravity IDE 集成终端**：安装 `winisland-vscode-0.1.0.vsix`（`code --install-extension winisland-vscode-0.1.0.vsix`）；安装后点击岛上的 **跳转** 会切回对应编辑器窗口的终端。详见 [packages/vscode-ext/README.md](./packages/vscode-ext/README.md)。
 
 ## 许可与归属
 

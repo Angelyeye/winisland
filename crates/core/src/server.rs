@@ -1,4 +1,4 @@
-﻿//! Local service surface of the core:
+//! Local service surface of the core:
 //!
 //! * loopback HTTP on `127.0.0.1:<random>` with a per-install 64-hex token —
 //!   used by the DSH Cordis plugin, the UI layer and integration tests;
@@ -331,6 +331,25 @@ async fn get_navigation(
     }
 }
 
+/// Long-poll for editor (VS Code family) jump targets. The extension passes
+/// its `VSCODE_IPC_HOOK_CLI` so a target is only delivered to the window that
+/// actually hosts the session's terminal.
+async fn get_editor_navigation(
+    State(state): State<Arc<ServerState>>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let wait_ms = query
+        .get("wait_ms")
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(DEFAULT_POLL_TIMEOUT_MS)
+        .min(MAX_POLL_TIMEOUT_MS);
+    let ipc = query.get("ipc").map(|v| v.as_str()).filter(|v| !v.is_empty());
+    match state.engine.editor_poll(ipc, Duration::from_millis(wait_ms)).await {
+        Some(target) => json_response(StatusCode::OK, &target),
+        None => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
 #[derive(Deserialize)]
 struct NavAck {
     id: String,
@@ -361,6 +380,7 @@ pub fn build_router(engine: Arc<Engine>, token: String) -> Router {
         .route("/v1/requests/{id}/decision", get(get_decision))
         .route("/v1/requests/{id}/cancel", post(post_cancel_request))
         .route("/v1/navigation", get(get_navigation))
+        .route("/v1/editor/navigation", get(get_editor_navigation))
         .route("/v1/navigation/ack", post(post_navigation_ack))
         .route("/v1/snapshot", get(get_snapshot))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
@@ -916,6 +936,51 @@ mod tests {
         assert_eq!(engine.nav_acked(), vec![target.id]);
         let (status, _, _) = http(handle.addr, "GET", "/v1/navigation?wait_ms=30", &[header], None).await;
         assert_eq!(status, 204);
+        handle.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn http_editor_navigation_matches_ipc_hook() {
+        let engine = Arc::new(Engine::in_memory().unwrap());
+        let mut prompt = Event::new(AgentSource::Codex, EventKind::Prompt, "s-vscode");
+        prompt.text = Some("fix tests".into());
+        prompt.cwd = Some("C:/work/app".into());
+        prompt.meta.env.insert("VSCODE_IPC_HOOK_CLI".into(), r"\\.\pipe\vscode-ipc-abc".into());
+        engine.ingest(prompt).unwrap();
+        let target = engine.request_navigation("s-vscode").unwrap();
+        assert_eq!(target.ipc_hook.as_deref(), Some(r"\\.\pipe\vscode-ipc-abc"));
+        let token = generate_token();
+        let handle = start_http(engine.clone(), token.clone(), SocketAddr::from(([127, 0, 0, 1], 0))).await.unwrap();
+        let header = ("x-winisland-token", token.as_str());
+        // Wrong window → 204, target stays queued.
+        let (status, _, _) = http(handle.addr, "GET", "/v1/editor/navigation?wait_ms=30&ipc=other-window", &[header], None).await;
+        assert_eq!(status, 204);
+        // Unauthenticated request is rejected.
+        let (status, _, _) = http(handle.addr, "GET", "/v1/editor/navigation?wait_ms=10&ipc=other-window", &[], None).await;
+        assert_eq!(status, 401);
+        // Right window receives the target with cwd + ipc hook.
+        let (status, _, body) = http(handle.addr, "GET", "/v1/editor/navigation?wait_ms=200&ipc=other-window", &[header], None).await;
+        assert_eq!(status, 204, "still the wrong window: {}", body);
+        let encoded_ipc = "%5C%5C.%5Cpipe%5Cvscode-ipc-abc";
+        let (status, _, body) = http(
+            handle.addr,
+            "GET",
+            &format!("/v1/editor/navigation?wait_ms=200&ipc={encoded_ipc}"),
+            &[header],
+            None,
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
+        let got: NavigationTarget = serde_json::from_str(&body).unwrap();
+        assert_eq!(got.id, target.id);
+        assert_eq!(got.cwd.as_deref(), Some("C:/work/app"));
+        assert_eq!(got.ipc_hook.as_deref(), Some(r"\\.\pipe\vscode-ipc-abc"));
+        let (status, _, _) = http(handle.addr, "GET", "/v1/editor/navigation?wait_ms=20&ipc=other-window", &[header], None).await;
+        assert_eq!(status, 204);
+        let ack_body = serde_json::json!({"id": target.id}).to_string();
+        let (status, _, _) = http(handle.addr, "POST", "/v1/navigation/ack", &[header], Some(&ack_body)).await;
+        assert_eq!(status, 200);
+        assert_eq!(engine.nav_acked(), vec![target.id]);
         handle.shutdown().await;
     }
 

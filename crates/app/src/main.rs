@@ -12,6 +12,7 @@ mod integrations;
 mod platform;
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -20,12 +21,13 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use winisland_core::engine::{AppSnapshot, Engine};
 use winisland_core::protocol::Decision;
 use winisland_core::server::LocalServer;
-use winisland_core::state::DecideOutcome;
+use winisland_core::state::{DecideOutcome, PendingKind, SessionStatus};
 use winisland_core::AgentSource;
 use winisland_core::paths;
 
 const EVENT_SNAPSHOT: &str = "winisland://snapshot";
 const EVENT_EXPANDED: &str = "winisland://expanded";
+const EVENT_QUIET: &str = "winisland://quiet";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -34,11 +36,15 @@ struct UiPrefs {
     top_offset: i32,
     /// Height of the expanded panel in logical pixels.
     panel_height: u32,
+    /// Windows toast notifications for new requests / completions / errors.
+    notifications: bool,
+    /// UI language ("zh" or "en"), used for system notification copy.
+    language: String,
 }
 
 impl Default for UiPrefs {
     fn default() -> Self {
-        Self { top_offset: 0, panel_height: 640 }
+        Self { top_offset: 0, panel_height: 640, notifications: true, language: "zh".to_string() }
     }
 }
 
@@ -46,6 +52,9 @@ impl UiPrefs {
     fn sanitized(mut self) -> Self {
         self.top_offset = self.top_offset.clamp(0, 48);
         self.panel_height = self.panel_height.clamp(420, 900);
+        if self.language != "en" {
+            self.language = "zh".to_string();
+        }
         self
     }
 }
@@ -55,6 +64,8 @@ struct AppState {
     data_dir: PathBuf,
     expanded: AtomicBool,
     input_active: AtomicBool,
+    /// True while the island was hidden automatically (fullscreen foreground).
+    auto_hidden: AtomicBool,
     prefs: std::sync::Mutex<UiPrefs>,
     server: std::sync::Mutex<Option<LocalServer>>,
     _log_guard: tracing_appender::non_blocking::WorkerGuard,
@@ -150,6 +161,16 @@ fn jump_to_session(state: State<'_, AppState>, session_id: String) -> serde_json
     let Some(session) = snapshot.sessions.iter().find(|s| s.id == session_id) else {
         return serde_json::json!({ "status": "not_found" });
     };
+    if session.agent != AgentSource::Dsh {
+        // Sessions running in a VS Code family integrated terminal are routed
+        // to the editor extension through the editor navigation queue.
+        let target = state.engine.request_navigation(&session_id);
+        if let Some(target) = target {
+            if target.ipc_hook.is_some() {
+                return serde_json::json!({ "status": "queued_editor", "id": target.id });
+            }
+        }
+    }
     match session.agent {
         AgentSource::Dsh => {
             let target = state.engine.request_navigation(&session_id);
@@ -295,6 +316,154 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+fn session_display_title(session: &winisland_core::Session) -> String {
+    session
+        .title
+        .clone()
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| session.project.clone())
+        .unwrap_or_else(|| "WinIsland".to_string())
+}
+
+fn clip_text(text: &str, max_chars: usize) -> String {
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("")
+        .trim_start_matches(['#', '>', '-', '*', ' ']);
+    let mut out: String = line.chars().take(max_chars).collect();
+    if line.chars().count() > max_chars {
+        out.push('…');
+    }
+    out
+}
+
+/// Translate engine snapshot changes into Windows toast notifications.
+fn spawn_notification_task(app: AppHandle, engine: Arc<Engine>) {
+    use tauri_plugin_notification::NotificationExt;
+    tauri::async_runtime::spawn(async move {
+        let mut rx = engine.subscribe();
+        let mut previous: Option<AppSnapshot> = Some(engine.snapshot());
+        loop {
+            let snapshot = match rx.recv().await {
+                Ok(snapshot) => snapshot,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => engine.snapshot(),
+                Err(_) => break,
+            };
+            let Some(prev) = previous.replace(snapshot.clone()) else { continue };
+            let Some(state) = app.try_state::<AppState>() else { continue };
+            let prefs = load_prefs(&state.data_dir);
+            if !prefs.notifications || state.auto_hidden.load(Ordering::SeqCst) {
+                continue;
+            }
+            let english = prefs.language == "en";
+            let prev_pending: HashSet<String> =
+                prev.sessions.iter().flat_map(|s| s.pending.iter().map(|p| p.id.clone())).collect();
+            let mut toasts: Vec<(String, String)> = Vec::new();
+            for session in &snapshot.sessions {
+                let name = session_display_title(session);
+                for pending in &session.pending {
+                    if prev_pending.contains(&pending.id) {
+                        continue;
+                    }
+                    let (title, detail) = match pending.kind {
+                        PendingKind::Approval => (
+                            if english { format!("Approval needed · {name}") } else { format!("需要批准 · {name}") },
+                            pending
+                                .approval
+                                .as_ref()
+                                .and_then(|a| a.title.clone())
+                                .or_else(|| pending.tool.as_ref().map(|t| t.name.clone()))
+                                .unwrap_or_default(),
+                        ),
+                        PendingKind::Question => (
+                            if english { format!("Answer needed · {name}") } else { format!("需要回答 · {name}") },
+                            pending
+                                .question
+                                .as_ref()
+                                .and_then(|q| q.questions.first())
+                                .map(|q| q.question.clone())
+                                .unwrap_or_default(),
+                        ),
+                        PendingKind::Plan => (
+                            if english { format!("Plan review · {name}") } else { format!("计划待审阅 · {name}") },
+                            pending.plan.as_ref().and_then(|p| p.title.clone()).unwrap_or_default(),
+                        ),
+                    };
+                    toasts.push((title, clip_text(&detail, 170)));
+                }
+            }
+            for session in &snapshot.sessions {
+                let Some(before) = prev.sessions.iter().find(|s| s.id == session.id) else { continue };
+                if before.status == session.status {
+                    continue;
+                }
+                let name = session_display_title(session);
+                match session.status {
+                    SessionStatus::Done => {
+                        let title =
+                            if english { format!("Task complete · {name}") } else { format!("任务完成 · {name}") };
+                        let body = clip_text(session.last_result.as_deref().unwrap_or(""), 170);
+                        toasts.push((title, body));
+                    }
+                    SessionStatus::Error => {
+                        let title = if english { format!("Agent error · {name}") } else { format!("Agent 出错 · {name}") };
+                        let body = clip_text(session.last_error.as_deref().unwrap_or(""), 170);
+                        toasts.push((title, body));
+                    }
+                    _ => {}
+                }
+            }
+            for (title, body) in toasts {
+                let mut builder = app.notification().builder().title(title);
+                if !body.is_empty() {
+                    builder = builder.body(body);
+                }
+                match builder.show() {
+                    Ok(()) => tracing::info!("system notification shown"),
+                    Err(err) => tracing::warn!(error = %err, "system notification failed"),
+                }
+            }
+        }
+    });
+}
+
+/// Hide the island while another process is full-screen; restore afterwards.
+fn spawn_fullscreen_watcher(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_millis(1500));
+        interval.tick().await;
+        loop {
+            interval.tick().await;
+            let Some(state) = app.try_state::<AppState>() else { continue };
+            let Some(window) = app.get_webview_window("island") else { continue };
+            let fullscreen = platform::is_fullscreen_foreground(std::process::id());
+            let hidden = state.auto_hidden.load(Ordering::SeqCst);
+            if fullscreen && !hidden {
+                let _ = window.hide();
+                state.auto_hidden.store(true, Ordering::SeqCst);
+                let _ = app.emit(EVENT_QUIET, true);
+                tracing::info!("fullscreen foreground detected — island hidden");
+            } else if !fullscreen && hidden {
+                let prefs = load_prefs(&state.data_dir);
+                platform::apply_island_styles(&window, true);
+                platform::position_island(
+                    &window,
+                    state.expanded.load(Ordering::SeqCst),
+                    prefs.panel_height,
+                    prefs.top_offset,
+                );
+                let _ = window.show();
+                platform::apply_island_styles(&window, true);
+                state.auto_hidden.store(false, Ordering::SeqCst);
+                let _ = app.emit(EVENT_QUIET, false);
+                tracing::info!("fullscreen foreground ended — island restored");
+            }
+        }
+    });
+}
+
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
@@ -325,6 +494,7 @@ fn main() {
     let prefs = load_prefs(&data_dir);
 
     let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             // A second launch simply reveals the existing island.
             if let Some(state) = app.try_state::<AppState>() {
@@ -338,6 +508,7 @@ fn main() {
             data_dir: data_dir.clone(),
             expanded: AtomicBool::new(false),
             input_active: AtomicBool::new(false),
+            auto_hidden: AtomicBool::new(false),
             prefs: std::sync::Mutex::new(prefs.clone()),
             server: std::sync::Mutex::new(None),
             _log_guard: guard,
@@ -487,6 +658,8 @@ fn main() {
                 if let Err(err) = setup_tray(app.handle()) {
                     tracing::warn!(error = %err, "failed to create tray icon");
                 }
+                spawn_notification_task(handle.clone(), engine.clone());
+                spawn_fullscreen_watcher(handle.clone());
                 let _ = handle; // keep the handle alive for the closures above
                 Ok(())
             }

@@ -202,6 +202,13 @@ export function SettingsPanel() {
             label={t('settings.sound')}
           />
         </Row>
+        <Row label={t('settings.notifications')} hint={t('settings.notificationsHint')}>
+          <Toggle
+            checked={prefs.notifications}
+            onChange={(next) => updatePrefs({ notifications: next })}
+            label={t('settings.notifications')}
+          />
+        </Row>
         <Row label={t('settings.reduceMotion')}>
           <Toggle
             checked={prefs.reduceMotion}

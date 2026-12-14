@@ -1,4 +1,4 @@
-﻿//! The engine glues the pure reducer, persistence, usage tracking and
+//! The engine glues the pure reducer, persistence, usage tracking and
 //! in-process fan-out (UI snapshots, decision waiters, navigation) together.
 //! Transports (named pipe, loopback HTTP, Tauri commands) are thin shells
 //! around this type.
@@ -53,13 +53,19 @@ pub enum WaitRegistration {
 }
 
 /// A request to bring a specific session to the foreground. DSH targets are
-/// queued for the web client plugin to claim and acknowledge.
+/// queued for the web client plugin; sessions living in a VS Code family
+/// integrated terminal are queued for the editor extension (`ipc_hook`
+/// identifies the originating window via `VSCODE_IPC_HOOK_CLI`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NavigationTarget {
     pub id: String,
     pub session_id: String,
     pub agent: AgentSource,
     pub created_at: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ipc_hook: Option<String>,
 }
 
 #[derive(Default)]
@@ -83,6 +89,8 @@ pub struct Engine {
     decision_waiters: Mutex<HashMap<String, oneshot::Sender<Decision>>>,
     nav: Mutex<NavState>,
     nav_notify: Notify,
+    editor_nav: Mutex<VecDeque<NavigationTarget>>,
+    editor_notify: Notify,
 }
 
 impl Engine {
@@ -121,6 +129,8 @@ impl Engine {
             decision_waiters: Mutex::new(HashMap::new()),
             nav: Mutex::new(NavState::default()),
             nav_notify: Notify::new(),
+            editor_nav: Mutex::new(VecDeque::new()),
+            editor_notify: Notify::new(),
         })
     }
 
@@ -393,24 +403,85 @@ impl Engine {
     // ---- Navigation (jump back to a session) ------------------------------
 
     /// Ask to bring `session_id` to the foreground. DSH targets are queued for
-    /// the web client plugin; other agents are jumped to natively by the app
-    /// layer (this still records the target so callers can log it).
+    /// the web client plugin; sessions started from a VS Code family
+    /// integrated terminal (`VSCODE_IPC_HOOK_CLI` present) are queued for the
+    /// editor extension. Other agents are jumped to natively by the app layer
+    /// (this still records the target so callers can log it).
     pub fn request_navigation(&self, session_id: &str) -> Option<NavigationTarget> {
-        let agent = {
+        let (agent, cwd, ipc_hook) = {
             let inner = self.inner.lock().expect("engine lock poisoned");
-            inner.state.session(session_id)?.agent
+            let session = inner.state.session(session_id)?;
+            let ipc_hook = session
+                .env
+                .get("VSCODE_IPC_HOOK_CLI")
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty());
+            (session.agent, session.cwd.clone(), ipc_hook)
         };
         let target = NavigationTarget {
             id: uuid::Uuid::new_v4().to_string(),
             session_id: session_id.to_string(),
             agent,
             created_at: now_ms(),
+            cwd,
+            ipc_hook,
         };
         if agent == AgentSource::Dsh {
-            self.nav.lock().expect("nav lock poisoned").queue.push_back(target.clone());
+            let mut nav = self.nav.lock().expect("nav lock poisoned");
+            nav.queue.push_back(target.clone());
+            while nav.queue.len() > 32 {
+                nav.queue.pop_front();
+            }
             self.nav_notify.notify_waiters();
+        } else if target.ipc_hook.is_some() {
+            let mut queue = self.editor_nav.lock().expect("editor nav lock poisoned");
+            queue.push_back(target.clone());
+            while queue.len() > 32 {
+                queue.pop_front();
+            }
+            self.editor_notify.notify_waiters();
         }
         Some(target)
+    }
+
+    /// Long-poll the next editor (VS Code family) navigation target for the
+    /// window identified by `ipc` (`VSCODE_IPC_HOOK_CLI`). Targets belonging
+    /// to other windows stay queued. With `ipc = None` any target is returned.
+    pub async fn editor_poll(&self, ipc: Option<&str>, timeout: Duration) -> Option<NavigationTarget> {
+        let deadline = tokio::time::Instant::now() + timeout;
+        let wanted = ipc.map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
+        let matches = |target: &NavigationTarget| -> bool {
+            match &wanted {
+                None => true,
+                Some(ipc) => target.ipc_hook.as_deref() == Some(ipc.as_str()),
+            }
+        };
+        loop {
+            {
+                let mut queue = self.editor_nav.lock().expect("editor nav lock poisoned");
+                if let Some(position) = queue.iter().position(matches) {
+                    if let Some(target) = queue.remove(position) {
+                        return Some(target);
+                    }
+                }
+            }
+            let now = tokio::time::Instant::now();
+            if now >= deadline {
+                return None;
+            }
+            let notified = self.editor_notify.notified();
+            {
+                let mut queue = self.editor_nav.lock().expect("editor nav lock poisoned");
+                if let Some(position) = queue.iter().position(matches) {
+                    if let Some(target) = queue.remove(position) {
+                        return Some(target);
+                    }
+                }
+            }
+            if tokio::time::timeout(deadline - now, notified).await.is_err() {
+                return None;
+            }
+        }
     }
 
     /// Long-poll the next queued DSH navigation target.
@@ -721,6 +792,67 @@ mod tests {
         });
         let got = engine.nav_poll(Duration::from_secs(2)).await.expect("should be woken");
         assert_eq!(got.session_id, "dsh-1");
+        requester.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn editor_queue_routes_vscode_sessions_by_ipc_hook() {
+        let engine = Engine::in_memory().unwrap();
+        // Codex session started inside a VS Code family integrated terminal.
+        let mut in_editor = Event::new(AgentSource::Codex, EventKind::Prompt, "codex-editor");
+        in_editor.text = Some("fix the bug".into());
+        in_editor.cwd = Some("C:/work/app".into());
+        in_editor.meta.env.insert("VSCODE_IPC_HOOK_CLI".into(), r"\\.\pipe\vscode-ipc-win1".into());
+        engine.ingest(in_editor).unwrap();
+        // Codex session in a plain terminal: not queued for the editor.
+        let mut plain = Event::new(AgentSource::Codex, EventKind::Prompt, "codex-plain");
+        plain.text = Some("run tests".into());
+        plain.cwd = Some("C:/work/app".into());
+        engine.ingest(plain).unwrap();
+        // DSH session: belongs to the DSH navigation queue as before.
+        engine.ingest(prompt("dsh-1", "from dsh")).unwrap();
+
+        let plain_target = engine.request_navigation("codex-plain").unwrap();
+        assert_eq!(plain_target.ipc_hook, None);
+        assert_eq!(plain_target.cwd.as_deref(), Some("C:/work/app"));
+        let target = engine.request_navigation("codex-editor").unwrap();
+        assert_eq!(target.agent, AgentSource::Codex);
+        assert_eq!(target.cwd.as_deref(), Some("C:/work/app"));
+        assert_eq!(target.ipc_hook.as_deref(), Some(r"\\.\pipe\vscode-ipc-win1"));
+
+        // DSH web client must not steal editor targets; plain codex is not queued anywhere.
+        assert!(engine.nav_poll(Duration::from_millis(15)).await.is_none());
+        // A different VS Code window must not receive this target, and it stays queued.
+        assert!(engine.editor_poll(Some(r"\\.\pipe\vscode-ipc-win2"), Duration::from_millis(25)).await.is_none());
+        let got = engine.editor_poll(Some(r"\\.\pipe\vscode-ipc-win1"), Duration::from_millis(40)).await.unwrap();
+        assert_eq!(got.id, target.id);
+        assert_eq!(got.session_id, "codex-editor");
+        // Queue is now empty for that window.
+        assert!(engine.editor_poll(Some(r"\\.\pipe\vscode-ipc-win1"), Duration::from_millis(15)).await.is_none());
+
+        // DSH target still goes to the DSH queue only.
+        engine.request_navigation("dsh-1").unwrap();
+        assert!(engine.editor_poll(None, Duration::from_millis(15)).await.is_none());
+        let dsh_target = engine.nav_poll(Duration::from_millis(30)).await.unwrap();
+        assert_eq!(dsh_target.session_id, "dsh-1");
+    }
+
+    #[tokio::test]
+    async fn editor_poll_wakes_up_and_matches_after_arming() {
+        let engine = std::sync::Arc::new(Engine::in_memory().unwrap());
+        let mut ev = Event::new(AgentSource::Codex, EventKind::Prompt, "codex-late");
+        ev.text = Some("x".into());
+        ev.cwd = Some("C:/late".into());
+        ev.meta.env.insert("VSCODE_IPC_HOOK_CLI".into(), "ipc-late".into());
+        engine.ingest(ev).unwrap();
+        let e2 = engine.clone();
+        let requester = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            e2.request_navigation("codex-late")
+        });
+        let got = engine.editor_poll(Some("ipc-late"), Duration::from_secs(2)).await.expect("should be woken");
+        assert_eq!(got.session_id, "codex-late");
+        assert_eq!(got.cwd.as_deref(), Some("C:/late"));
         requester.await.unwrap().unwrap();
     }
 }

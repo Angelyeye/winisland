@@ -38,6 +38,15 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
   Antigravity while preserving every other hook, backs up the previous config
   (`*.winisland.bak`), refuses to rewrite commented/HuJSON files, and explains
   the plugin flow for DeepSeek Harness.
+- **Windows system notifications**: toasts for new approvals/questions/plans,
+  completed turns and agent errors (localized zh/en), with a settings toggle.
+- **Full-screen awareness**: the island hides itself while another app covers
+  the monitor, pauses sound cues and auto-expand, then restores afterwards.
+- **VS Code family jump extension** (`packages/vscode-ext`): a zero-dependency
+  VS Code/Cursor/Windsurf/Antigravity IDE extension that long-polls
+  `/v1/editor/navigation` with the window's `VSCODE_IPC_HOOK_CLI`, reveals the
+  matching terminal and acknowledges. Ships with a dependency-free VSIX builder
+  and 60 automated tests (real CLI install into an isolated profile verified).
 - **`winisland-hook.exe`**: console-less, fail-open hook helper. Codex events
   (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest,
   Stop, Interrupt, SessionEnd) including blocking approval round-trips via the
@@ -68,8 +77,9 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
 - Terminal/tab-precise jump bridges (Windows Terminal, VS Code extension) are
   not included yet; Codex deep link, DSH page navigation and Antigravity window
   activation work.
-- Windows toast notifications, full-screen auto-hide, WSL, SSH Remote, Bark and
-  the extension system are planned (see `docs/ROADMAP.md`).
+- WSL, SSH Remote, Bark, custom-agent extensions, quiet hours, Glance mode and
+  automatic updates are planned (see `docs/ROADMAP.md`).
+- Windows toasts in unpackaged/dev runs depend on Windows' toast registration
+  rules; installed builds (Start Menu shortcut) are the supported path.
 - Windows builds are currently unsigned; SmartScreen warnings are expected
   until code-signing certificates are configured.
-

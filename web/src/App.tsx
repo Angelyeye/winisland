@@ -196,6 +196,7 @@ export default function App() {
   const reduceMotion = useStore((s) => s.prefs.reduceMotion);
   const snapshot = useStore((s) => s.snapshot);
   const toast = useStore((s) => s.toast);
+  const quiet = useStore((s) => s.quiet);
   const now = useNow(1000);
   const leaveTimer = useRef<number | null>(null);
   const lastSnapshot = useRef<AppSnapshot | null>(null);
@@ -213,13 +214,13 @@ export default function App() {
     const previous = lastSnapshot.current;
     if (previous) {
       const state = useStore.getState();
-      if (state.prefs.sound) {
+      if (state.prefs.sound && !state.quiet) {
         for (const cue of deriveSounds(previous, snapshot)) playSound(cue);
       }
       const before = pendingIds(previous);
       let hadNew = false;
       for (const id of pendingIds(snapshot)) if (!before.has(id)) hadNew = true;
-      if (hadNew && !state.expanded) void state.expand();
+      if (hadNew && !state.expanded && !state.quiet) void state.expand();
     }
     lastSnapshot.current = snapshot;
   }, [snapshot]);

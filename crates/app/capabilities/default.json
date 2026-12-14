@@ -3,6 +3,5 @@
   "identifier": "default",
   "description": "Capability for the WinIsland island window",
   "windows": ["island"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "notification:default"]
 }
-

@@ -156,13 +156,15 @@ export interface DecideResult {
 }
 
 export interface JumpResult {
-  status: 'queued' | 'opened' | 'focused' | 'unsupported' | 'not_found' | 'offline';
+  status: 'queued' | 'queued_editor' | 'opened' | 'focused' | 'unsupported' | 'not_found' | 'offline';
   url?: string;
 }
 
 export interface UiPrefs {
   top_offset: number;
   panel_height: number;
+  notifications?: boolean;
+  language?: string;
 }
 
 export interface AppInfo {
@@ -223,6 +225,7 @@ export interface LocalPrefs {
   showSpeed: boolean;
   reduceMotion: boolean;
   sound: boolean;
+  notifications: boolean;
 }
 
 export interface Toast {

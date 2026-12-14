@@ -27,6 +27,7 @@ const defaultPrefs: LocalPrefs = {
   showSpeed: false,
   reduceMotion: false,
   sound: true,
+  notifications: true,
 };
 
 function loadPrefs(): LocalPrefs {
@@ -109,6 +110,7 @@ export interface WinState {
   toast: Toast | null;
   prevSnapshot: AppSnapshot | null;
   integrations: IntegrationStatus[];
+  quiet: boolean;
 
   init: () => Promise<void>;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -142,13 +144,14 @@ export const useStore = create<WinState>()((set, get) => ({
   snapshot: null,
   prevSnapshot: null,
   appInfo: null,
-  backendPrefs: { top_offset: 0, panel_height: 640 },
+  backendPrefs: { top_offset: 0, panel_height: 640, notifications: true, language: 'zh' },
   prefs: loadPrefs(),
   expanded: false,
   pinned: false,
   tab: 'sessions',
   toast: null,
   integrations: [],
+  quiet: false,
 
   init: async () => {
     if (initialized) return;
@@ -162,10 +165,16 @@ export const useStore = create<WinState>()((set, get) => ({
         backendPrefs: backendPrefs ?? get().backendPrefs,
         demo: false,
       });
+      if (backendPrefs && typeof backendPrefs.notifications === 'boolean' && backendPrefs.notifications !== get().prefs.notifications) {
+        const prefs = { ...get().prefs, notifications: backendPrefs.notifications };
+        savePrefs(prefs);
+        set({ prefs });
+      }
       await listeners.snapshot((next) => {
         set((state) => ({ snapshot: next, prevSnapshot: state.snapshot }));
       });
       await listeners.expanded((expanded) => set({ expanded }));
+      await listeners.quiet((quiet) => set({ quiet }));
       const list = await api.getIntegrations();
       if (list) set({ integrations: list });
     } else {
@@ -223,12 +232,22 @@ export const useStore = create<WinState>()((set, get) => ({
     const prefs = { ...get().prefs, ...patch };
     savePrefs(prefs);
     set({ prefs });
+    if (isTauri && !get().demo && ('notifications' in patch || 'lang' in patch)) {
+      const backend = get().backendPrefs;
+      void api
+        .setPrefs({ ...backend, notifications: prefs.notifications, language: prefs.lang })
+        .then((saved) => {
+          if (saved) set({ backendPrefs: saved });
+        });
+    }
   },
 
   commitBackendPrefs: async (prefs) => {
     const clean: UiPrefs = {
       top_offset: Math.max(0, Math.min(48, Math.round(prefs.top_offset))),
       panel_height: Math.max(420, Math.min(900, Math.round(prefs.panel_height))),
+      notifications: prefs.notifications ?? get().backendPrefs.notifications ?? get().prefs.notifications,
+      language: prefs.language ?? get().backendPrefs.language ?? get().prefs.lang,
     };
     set({ backendPrefs: clean });
     if (get().demo) return;
@@ -311,6 +330,9 @@ export const useStore = create<WinState>()((set, get) => ({
     switch (result.status) {
       case 'queued':
         get().showToast(t('toast.jumpQueued'), 'success');
+        break;
+      case 'queued_editor':
+        get().showToast(t('toast.jumpEditorQueued'), 'success');
         break;
       case 'opened':
         get().showToast(t('toast.jumpOpened'), 'success');

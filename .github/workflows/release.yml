@@ -44,6 +44,12 @@ jobs:
           cargo test --workspace --all-targets
           cd packages/dsh-plugin
           node --test
+          cd ../vscode-ext
+          node --test
+
+      - name: Build VS Code extension VSIX
+        working-directory: packages/vscode-ext
+        run: node scripts/build-vsix.mjs
 
       - name: Build helper sidecar
         shell: pwsh
@@ -65,7 +71,9 @@ jobs:
           Copy-Item target/release/winisland.exe target/portable/WinIsland/
           Copy-Item target/release/winisland-hook.exe target/portable/WinIsland/
           Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md, target/portable/WinIsland/
+          Copy-Item packages/vscode-ext/dist/*.vsix target/portable/WinIsland/
           Compress-Archive -Path target/portable/WinIsland -DestinationPath "artifacts/WinIsland-$version-windows-x64-portable.zip" -Force
+          Copy-Item packages/vscode-ext/dist/*.vsix artifacts/ -Force
           $installer = Get-ChildItem target/release/bundle/nsis/*.exe | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if ($installer) { Copy-Item $installer.FullName artifacts/ -Force }
           Get-ChildItem artifacts
@@ -85,4 +93,3 @@ jobs:
           generate_release_notes: true
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
-
