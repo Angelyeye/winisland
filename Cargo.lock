@@ -4798,7 +4798,7 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "winisland"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "native-tls",
  "serde",
@@ -4819,7 +4819,7 @@ dependencies = [
 
 [[package]]
 name = "winisland-core"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "axum",
  "rusqlite",
@@ -4833,7 +4833,7 @@ dependencies = [
 
 [[package]]
 name = "winisland-hook"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "serde",
  "serde_json",

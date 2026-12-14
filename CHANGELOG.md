@@ -3,6 +3,18 @@
 All notable changes to WinIsland are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.1] — 2026-12-15
+
+### Changed
+
+- After "Check for updates" reports the app is up to date, the **Check for
+  updates** button is shown again so users can re-run the check without
+  reopening the page.
+- Code-quality cleanup from `cargo clippy --workspace --all-targets`:
+  replaced manual modulo checks with `is_multiple_of`, used `sort_by_key`
+  with `Reverse`, simplified a helper assertion, and strengthened the
+  diagnostics HTTP test with explicit status assertions (no behavior change).
+
 ## [0.7.0] — 2026-12-15
 
 ### Added — one-click update download & launch installer

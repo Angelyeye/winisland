@@ -137,8 +137,8 @@ export function SettingsPanel() {
   const checkUpdate = async () => {
     setUpdateState({ phase: 'checking' });
     if (demo) {
-      const version = info?.version ?? '0.7.0';
-      const next = version === '0.7.1' ? version : '0.7.1';
+      const version = info?.version ?? '0.7.1';
+      const next = version === '0.7.2' ? version : '0.7.2';
       setUpdateState({
         phase: 'done',
         info: {
@@ -453,7 +453,7 @@ export function SettingsPanel() {
       <Section title={t('settings.about')}>
         <Row label={t('settings.version')}>
           <span className="set-value">
-            {info?.version ?? '0.7.0'}
+            {info?.version ?? '0.7.1'}
             {demo ? ' · preview' : ''}
           </span>
         </Row>
@@ -510,7 +510,9 @@ export function SettingsPanel() {
             {updateState.phase === 'installing' && (
               <span className="set-value update-ok">{t('settings.updateStarting')}</span>
             )}
-            {(updateState.phase === 'idle' || updateState.phase === 'error') && (
+            {(updateState.phase === 'idle' ||
+              updateState.phase === 'error' ||
+              (updateState.phase === 'done' && updateState.info && !updateState.info.update_available)) && (
               <button type="button" className="btn tiny" onClick={() => void checkUpdate()}>
                 {t('settings.checkUpdate')}
               </button>

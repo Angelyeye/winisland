@@ -352,7 +352,7 @@ impl Engine {
         let inner = self.inner.lock().expect("engine lock poisoned");
         let mut archived: Vec<Session> =
             inner.state.sessions.values().filter(|session| session.archived).cloned().collect();
-        archived.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        archived.sort_by_key(|session| std::cmp::Reverse(session.updated_at));
         archived
     }
 

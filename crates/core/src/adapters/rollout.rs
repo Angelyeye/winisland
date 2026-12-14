@@ -42,9 +42,9 @@ pub struct RolloutUsage {
 pub fn window_label(minutes: u64) -> String {
     if minutes == 0 {
         "window".to_string()
-    } else if minutes % 1440 == 0 {
+    } else if minutes.is_multiple_of(1440) {
         format!("{}d", minutes / 1440)
-    } else if minutes % 60 == 0 {
+    } else if minutes.is_multiple_of(60) {
         format!("{}h", minutes / 60)
     } else {
         format!("{minutes}m")

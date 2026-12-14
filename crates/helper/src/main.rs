@@ -748,7 +748,7 @@ mod tests {
         let out: Value = serde_json::from_str(&render_decision(&event, &deny).unwrap()).unwrap();
         assert_eq!(out["hookSpecificOutput"]["decision"]["behavior"], "deny");
         assert_eq!(out["hookSpecificOutput"]["decision"]["message"], "请不要删除 build");
-        assert_eq!(render_decision(&event, &Decision::new("r", DecisionKind::Deny)).unwrap().contains("Denied from WinIsland"), true);
+        assert!(render_decision(&event, &Decision::new("r", DecisionKind::Deny)).unwrap().contains("Denied from WinIsland"));
 
         // Returning to the native client prints nothing.
         assert_eq!(render_decision(&event, &Decision::new("r", DecisionKind::ReturnToClient)), None);

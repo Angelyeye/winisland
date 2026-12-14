@@ -13,8 +13,8 @@ WinIsland 是 Windows 上的 AI 编程 Agent 控制岛：贴靠屏幕顶部、�
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.7.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
-| `WinIsland_0.7.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
+| `WinIsland_0.7.1_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
+| `WinIsland_0.7.1-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
 
 便携包内必须让 `winisland.exe` 与 `winisland-hook.exe` 保持在同一目录
 （安装 hooks 时要用后者）。首次启动后，屏幕顶部中央会出现一枚小岛，系统托盘

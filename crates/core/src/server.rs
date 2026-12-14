@@ -1052,6 +1052,7 @@ mod tests {
         let got: NavigationTarget = serde_json::from_str(&body).unwrap();
         assert_eq!(got.id, target.id);
         let (status, _, body) = http(handle.addr, "GET", "/v1/diagnostics", &[header], None).await;
+        assert_eq!(status, 200, "{body}");
         let mid: EngineDiagnostics = serde_json::from_str(&body).unwrap();
         assert_eq!(mid.editor_polls, 2);
         assert_eq!(mid.editor_polls_with_ipc, 2);
@@ -1064,6 +1065,7 @@ mod tests {
         let (status, _, body) = http(handle.addr, "POST", "/v1/navigation/ack", &[header], Some(&ack_body)).await;
         assert_eq!(status, 200, "{body}");
         let (status, _, body) = http(handle.addr, "GET", "/v1/diagnostics", &[header], None).await;
+        assert_eq!(status, 200, "{body}");
         let after: EngineDiagnostics = serde_json::from_str(&body).unwrap();
         assert_eq!(after.navigation_acks, 1);
 
