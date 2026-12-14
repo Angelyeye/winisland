@@ -56,7 +56,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ## 安装
 
-发布页提供两种 Windows x64 产物（由 `scripts/prepare-release.ps1` / GitHub Actions 生成）：
+[GitHub Releases](https://github.com/Angelyeye/winisland/releases) 提供两种 Windows x64 产物（由 `scripts/prepare-release.ps1` / GitHub Actions 生成）：
 
 | 产物 | 说明 |
 |---|---|
