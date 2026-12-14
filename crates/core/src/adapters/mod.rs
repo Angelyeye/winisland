@@ -8,6 +8,7 @@
 //! semantically.
 
 pub mod antigravity_hooks;
+pub mod antigravity_usage;
 pub mod codex_hooks;
 pub mod dsh_cost;
 pub mod rollout;

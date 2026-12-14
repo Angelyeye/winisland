@@ -835,6 +835,51 @@ fn main() {
                     }
                 });
 
+                // 3c. Antigravity quota via the official CLI (`agy.exe usage --json`).
+                // The CLI call blocks for a few seconds, so it runs on a blocking
+                // thread every 60 s and never holds up the async runtime. Missing
+                // or older CLIs simply yield no snapshot; the next tick retries.
+                let engine_antigravity = engine.clone();
+                tauri::async_runtime::spawn(async move {
+                    let home = winisland_core::adapters::antigravity_usage::default_antigravity_home();
+                    let mut interval = tokio::time::interval(Duration::from_secs(60));
+                    let mut last_key: Option<String> = None;
+                    loop {
+                        interval.tick().await;
+                        let now = winisland_core::protocol::now_ms();
+                        let home_for_call = home.clone();
+                        let snapshot = tokio::task::spawn_blocking(move || {
+                            winisland_core::adapters::antigravity_usage::latest_antigravity_usage(&home_for_call, now)
+                        })
+                        .await
+                        .ok()
+                        .flatten();
+                        let Some(snapshot) = snapshot else {
+                            // CLI missing / signed out / timed out: retry well before
+                            // the next regular tick so a slow probe does not hide the
+                            // quota for a full minute.
+                            tracing::debug!("antigravity usage unavailable; retrying in 8s");
+                            tokio::time::sleep(Duration::from_secs(8)).await;
+                            continue;
+                        };
+                        let key = serde_json::to_string(
+                            &snapshot
+                                .windows
+                                .iter()
+                                .map(|w| (&w.label, w.used_percent, w.resets_at, &w.detail))
+                                .collect::<Vec<_>>(),
+                        )
+                        .unwrap_or_default();
+                        if last_key.as_deref() != Some(key.as_str()) {
+                            last_key = Some(key);
+                            let alerts = engine_antigravity.usage_observe(snapshot);
+                            for alert in alerts {
+                                tracing::info!(?alert, "usage alert raised");
+                            }
+                        }
+                    }
+                });
+
                 // 4. The island window.
                 let prefs_now = load_prefs(&data_dir);
                 tracing::info!("creating island window");

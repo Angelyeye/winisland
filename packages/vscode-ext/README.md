@@ -126,10 +126,10 @@ WinIsland 核心在 `GET` 返回 target 时就把该 target 弹出，不会再�
 
 ## 多窗口与 `VSCODE_IPC_HOOK_CLI`
 
-- 每个 VS Code 窗口的扩展宿主都有自己的 `VSCODE_IPC_HOOK_CLI`。扩展在每次长轮询时把它作为 `ipc` 查询参数发送（为空也显式发送 `ipc=`）。
+- 扩展在每次长轮询时把 `process.env.VSCODE_IPC_HOOK_CLI` 作为 `ipc` 查询参数发送（为空也显式发送 `ipc=`）。本机 VS Code 1.150 实测：直接启动的窗口里扩展宿主的该变量为空（OutputChannel 显示 `ipc=empty`），而 VS Code 集成终端中的 shell 通常能拿到该变量。
 - 核心按 `ipc` 把 target 路由到对应窗口；扩展不会把只属于其他窗口的 target 当作自己的任务去抢（实际上由核心过滤），也不会在请求里省略 `ipc`。
 - `target.ipc_hook` 只作为核心返回的信息，不用于本地二次过滤：核心返回给本窗口的 target 一律按 cwd/名称在本窗口匹配。
-- 若扩展宿主的 `VSCODE_IPC_HOOK_CLI` 为空（例如非标准启动方式），核心可能把任意窗口的任务返回给本窗口，此时多窗口行为退化为「哪个窗口先收到就在哪个窗口跳转」。在这类环境下建议只在单一 VS Code 窗口使用，或改用标准方式启动 IDE。
+- 若扩展宿主的 `VSCODE_IPC_HOOK_CLI` 为空，核心按「未指定 ipc」处理并把下一个编辑器目标交给正在轮询的窗口，此时多窗口行为退化为「哪个窗口先收到就在哪个窗口尝试跳转」，由该窗口按 cwd/终端名匹配终端。多窗口重度用户建议保持单一工作区窗口，或确认自己的启动方式能让扩展宿主继承 `VSCODE_IPC_HOOK_CLI`。
 - `extensionKind` 声明为 `ui`，避免在远程/容器工作区中把扩展装到远端而拿不到本地终端与本机 IPC 环境变量。
 - 远程/SSH/Dev Container 中打开的终端不一定出现在本地窗口的 `terminals` 里，匹配仍是最佳努力。
 
@@ -148,8 +148,8 @@ WinIsland 核心在 `GET` 返回 target 时就把该 target 弹出，不会再�
 - **仅 VS Code 系列**：使用 VS Code 扩展 API；不适用于 Visual Studio、JetBrains 系列或独立终端。
 - **依赖 WinIsland 核心提供 `/v1/editor/navigation`**：核心版本过旧（404）、核心未启动、`connection.json` 不存在/过期/被写坏都会退避重试并写日志；扩展不会自动启动核心。
 - **不使用 shell integration API**，因此不会获取终端实时 cwd/PID/command，也不会自动 split 新终端；没有匹配时会展示兜底终端而不是询问用户。
-- **多窗口正确性依赖核心按 `ipc` 路由**以及扩展宿主环境中存在标准 `VSCODE_IPC_HOOK_CLI`；见上一节。
-- **实机验证边界**：自动化测试在 Node 24.22.3 下使用本地 mock HTTP 核心与假 `vscode` API 完成；VS Code 1.150.0 的真实 `code --install-extension`（隔离扩展目录）已通过。但没有在真实的 VS Code / Cursor / Windsurf / Antigravity IDE 窗口里加载扩展宿主做端到端验证：真实扩展宿主中的激活、`VSCODE_IPC_HOOK_CLI` 是否存在、长轮询、`terminal.show(false)` 的窗口聚焦效果，以及各兼容 IDE 的差异仍需手动验证。未在非 Windows 系统上测试（路径归一化按 Windows 语义设计）。
+- **多窗口正确性依赖核心按 `ipc` 路由**以及扩展宿主环境中存在标准 `VSCODE_IPC_HOOK_CLI`；见上一节。实测该变量在直接启动的 VS Code 1.150 扩展宿主中为空，此时退化为先到窗口按 cwd/名称匹配。
+- **实机验证结果**：自动化测试在 Node 24.22.3 下使用本地 mock HTTP 核心与假 `vscode` API 完成；VS Code 1.150.0 的真实 `code --install-extension`（隔离扩展目录）已通过。2026-12-15 又在真实 VS Code 1.150.0 窗口（隔离 `--user-data-dir`/`--extensions-dir`）中加载扩展宿主，并用真实 WinIsland 核心完成端到端验证：`exthost.log` 记录 `ExtensionService#_doActivateExtension winisland.winisland-vscode`（`onStartupFinished`）；OutputChannel 显示 `WinIsland extension activated` 与 `connected to WinIsland at 127.0.0.1:<port>; ipc=empty`；核心 `/v1/diagnostics` 显示扩展长轮询（`editor_polls` 递增）并在入队后 2 秒内 `editor_matches=1`、`navigation_acks=1`；OutputChannel 记录 `no terminal available for id=... cwd=...`（该窗口未打开集成终端，仍按约定 ack）。**尚未验证**：打开真实集成终端后 `terminal.show(false)` 的窗口聚焦效果、扩展宿主继承非空 `VSCODE_IPC_HOOK_CLI` 时的多窗口精确路由、Cursor / Windsurf / Antigravity IDE 兼容性，以及非 Windows 系统。
 - 扩展**没有**提供命令面板命令或状态栏 UI；是否生效通过 OutputChannel「WinIsland」的日志判断。
 
 ## 开发与测试

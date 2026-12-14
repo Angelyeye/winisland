@@ -371,6 +371,32 @@ async fn get_snapshot(State(state): State<Arc<ServerState>>) -> Response {
     json_response(StatusCode::OK, &state.engine.snapshot())
 }
 
+async fn get_diagnostics(State(state): State<Arc<ServerState>>) -> Response {
+    json_response(StatusCode::OK, &state.engine.diagnostics())
+}
+
+#[derive(Deserialize)]
+struct NavigationRequest {
+    session_id: String,
+}
+
+/// Ask WinIsland to switch back to a session from an external integration.
+/// Editor-bound targets (VS Code family terminals) are queued for the matching
+/// editor window; DSH sessions go to the DSH navigation queue.
+async fn post_navigation_request(State(state): State<Arc<ServerState>>, body: Bytes) -> Response {
+    let request: NavigationRequest = match serde_json::from_slice(&body) {
+        Ok(request) => request,
+        Err(err) => return api_error(StatusCode::BAD_REQUEST, "malformed_json", err.to_string()),
+    };
+    if request.session_id.trim().is_empty() {
+        return api_error(StatusCode::BAD_REQUEST, "invalid_field", "session_id must not be empty".to_string());
+    }
+    match state.engine.request_navigation(&request.session_id) {
+        Some(target) => json_response(StatusCode::OK, &target),
+        None => api_error(StatusCode::NOT_FOUND, "session_not_found", "no session with that id".to_string()),
+    }
+}
+
 /// Build the axum router. Exposed for tests.
 pub fn build_router(engine: Arc<Engine>, token: String) -> Router {
     let state = Arc::new(ServerState { engine, token });
@@ -380,8 +406,10 @@ pub fn build_router(engine: Arc<Engine>, token: String) -> Router {
         .route("/v1/requests/{id}/decision", get(get_decision))
         .route("/v1/requests/{id}/cancel", post(post_cancel_request))
         .route("/v1/navigation", get(get_navigation))
+        .route("/v1/navigation/request", post(post_navigation_request))
         .route("/v1/editor/navigation", get(get_editor_navigation))
         .route("/v1/navigation/ack", post(post_navigation_ack))
+        .route("/v1/diagnostics", get(get_diagnostics))
         .route("/v1/snapshot", get(get_snapshot))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
     Router::new()
@@ -683,7 +711,7 @@ pub fn next_local_id() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::NavigationTarget;
+    use crate::engine::{EngineDiagnostics, NavigationTarget};
     use crate::state::SessionStatus;
     use std::sync::Arc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -981,6 +1009,73 @@ mod tests {
         let (status, _, _) = http(handle.addr, "POST", "/v1/navigation/ack", &[header], Some(&ack_body)).await;
         assert_eq!(status, 200);
         assert_eq!(engine.nav_acked(), vec![target.id]);
+        handle.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn http_navigation_request_and_diagnostics_track_editor_roundtrip() {
+        let engine = Arc::new(Engine::in_memory().unwrap());
+        let token = generate_token();
+        let handle = start_http(engine.clone(), token.clone(), SocketAddr::from(([127, 0, 0, 1], 0))).await.unwrap();
+        let header = ("x-winisland-token", token.as_str());
+        // A Codex session started inside a VS Code terminal reports the window's IPC hook.
+        let event = serde_json::json!({
+            "v": 1, "type": "event", "source": "codex", "kind": "prompt", "session_id": "s-nav",
+            "text": "hello from vscode", "cwd": "C:/work/app",
+            "meta": { "env": { "VSCODE_IPC_HOOK_CLI": "ipc-e2e" } }
+        })
+        .to_string();
+        let (status, _, body) = http(handle.addr, "POST", "/v1/events", &[header], Some(&event)).await;
+        assert_eq!(status, 202, "{body}");
+
+        // Diagnostics are token protected.
+        let (status, _, _) = http(handle.addr, "GET", "/v1/diagnostics", &[], None).await;
+        assert_eq!(status, 401);
+        let (status, _, body) = http(handle.addr, "GET", "/v1/diagnostics", &[header], None).await;
+        assert_eq!(status, 200, "{body}");
+        let before: EngineDiagnostics = serde_json::from_str(&body).unwrap();
+        assert_eq!(before.editor_polls, 0);
+        assert_eq!(before.editor_matches, 0);
+
+        // External callers can ask WinIsland to navigate to a session.
+        let request = serde_json::json!({ "session_id": "s-nav" }).to_string();
+        let (status, _, body) = http(handle.addr, "POST", "/v1/navigation/request", &[header], Some(&request)).await;
+        assert_eq!(status, 200, "{body}");
+        let target: NavigationTarget = serde_json::from_str(&body).unwrap();
+        assert_eq!(target.ipc_hook.as_deref(), Some("ipc-e2e"));
+
+        // The matching editor window picks it up; a different window gets 204.
+        let (status, _, _) = http(handle.addr, "GET", "/v1/editor/navigation?wait_ms=20&ipc=other", &[header], None).await;
+        assert_eq!(status, 204);
+        let (status, _, body) = http(handle.addr, "GET", "/v1/editor/navigation?wait_ms=200&ipc=ipc-e2e", &[header], None).await;
+        assert_eq!(status, 200, "{body}");
+        let got: NavigationTarget = serde_json::from_str(&body).unwrap();
+        assert_eq!(got.id, target.id);
+        let (status, _, body) = http(handle.addr, "GET", "/v1/diagnostics", &[header], None).await;
+        let mid: EngineDiagnostics = serde_json::from_str(&body).unwrap();
+        assert_eq!(mid.editor_polls, 2);
+        assert_eq!(mid.editor_polls_with_ipc, 2);
+        assert_eq!(mid.editor_matches, 1);
+        assert_eq!(mid.last_editor_ipc.as_deref(), Some("ipc-e2e"));
+        assert_eq!(mid.queued_editor_targets, 0);
+
+        // Ack after switching; diagnostics record it.
+        let ack_body = serde_json::json!({ "id": target.id }).to_string();
+        let (status, _, body) = http(handle.addr, "POST", "/v1/navigation/ack", &[header], Some(&ack_body)).await;
+        assert_eq!(status, 200, "{body}");
+        let (status, _, body) = http(handle.addr, "GET", "/v1/diagnostics", &[header], None).await;
+        let after: EngineDiagnostics = serde_json::from_str(&body).unwrap();
+        assert_eq!(after.navigation_acks, 1);
+
+        // Unknown sessions, empty ids and malformed bodies are rejected cleanly.
+        let unknown = serde_json::json!({ "session_id": "missing" }).to_string();
+        let (status, _, _) = http(handle.addr, "POST", "/v1/navigation/request", &[header], Some(&unknown)).await;
+        assert_eq!(status, 404);
+        let empty = serde_json::json!({ "session_id": "  " }).to_string();
+        let (status, _, _) = http(handle.addr, "POST", "/v1/navigation/request", &[header], Some(&empty)).await;
+        assert_eq!(status, 400);
+        let (status, _, _) = http(handle.addr, "POST", "/v1/navigation/request", &[header], Some("{bad")).await;
+        assert_eq!(status, 400);
         handle.shutdown().await;
     }
 

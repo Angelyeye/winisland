@@ -40,6 +40,22 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
 - **About links**: the settings About section opens the GitHub repository,
   Releases page and issue tracker through a restricted `open_external`
   command (only `https://github.com/Angelyeye/winisland...` URLs allowed).
+- **Antigravity quota usage**: a new read-only adapter runs the official
+  `agy.exe usage --json` subcommand (CLI ≥ 1.5.22) on a 60 s blocking cadence
+  with a hard 10 s timeout and shows Gemini 5h/7d plus Claude/GPT 5h/7d used
+  percentages as `antigravity-cli` snapshots. Missing/old CLIs, timeouts and
+  signed-out accounts are skipped silently and retried after ~8 s.
+- **Local diagnostics & navigation API**: `POST /v1/navigation/request`
+  (`{session_id}`) lets local scripts ask WinIsland to switch back to a
+  session; `GET /v1/diagnostics` returns editor-bridge counters (polls, polls
+  with IPC, matches, acks, queue lengths, last IPC) for support and E2E tests.
+  Both are token-protected on the loopback listener.
+- **Real VS Code host E2E**: WinIsland 0.3.0 was verified in a real VS Code
+  1.150.0 window with the installed extension — activation log, long-polling,
+  delivery of a queued Codex target by cwd fallback, and ack were all
+  observed. The extension host's `VSCODE_IPC_HOOK_CLI` was empty in that
+  launch, so routing fell back to first-polling-window + cwd/name matching
+  (documented limitation for multi-window use).
 - **Integrations page**: detects Codex / Antigravity / DeepSeek Harness,
   installs/updates/uninstalls WinIsland's managed hooks for Codex and
   Antigravity while preserving every other hook, backs up the previous config
@@ -99,9 +115,11 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
   Codex questions/plans are not available through hooks and remain native.
 - Antigravity cannot receive decisions through hooks; approvals and answers
   stay in the Antigravity UI. Only status, tool steps and completion appear.
-- Codex usage comes from local rollout files and DSH usage from the local
-  cost-tracker ledger; Antigravity quota collection and multi-account
-  switching are not wired yet.
+- Codex usage comes from local rollout files, DSH usage from the local
+  cost-tracker ledger, and Antigravity quota from the official CLI
+  (`agy.exe usage --json`, ≥ 1.5.22). Multi-account switching is not wired
+  yet, and the Antigravity probe can miss a refresh when the CLI exceeds its
+  10 s cap (it retries after ~8 s).
 - Terminal/tab-precise jump bridges (Windows Terminal, VS Code extension) are
   partially available: the VS Code extension is included and Windows Terminal
   / WezTerm / conhost get app-level activation fallback, but selecting a

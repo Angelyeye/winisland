@@ -210,10 +210,15 @@ const usage: UsageSnapshot[] = [
   {
     provider: 'antigravity',
     account: 'default',
-    windows: [{ label: 'weekly', used_percent: 44, resets_at: now + 5 * 24 * hour, detail: 'Gemini 3 Pro' }],
-    fetched_at: now - 300_000,
-    ttl_ms: 120_000,
-    source: 'estimate',
+    windows: [
+      { label: 'Gemini 7d', used_percent: 31.4, resets_at: now + 5 * 24 * hour + 3 * hour },
+      { label: 'Gemini 5h', used_percent: 0, resets_at: now + 4 * hour },
+      { label: 'Claude/GPT 7d', used_percent: 0 },
+      { label: 'Claude/GPT 5h', used_percent: 0 },
+    ],
+    fetched_at: now - 8_000,
+    ttl_ms: 60_000,
+    source: 'antigravity-cli',
   },
 ];
 

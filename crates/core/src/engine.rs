@@ -10,6 +10,7 @@ use crate::usage::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use thiserror::Error;
@@ -91,6 +92,27 @@ pub struct Engine {
     nav_notify: Notify,
     editor_nav: Mutex<VecDeque<NavigationTarget>>,
     editor_notify: Notify,
+    editor_polls: AtomicU64,
+    editor_polls_with_ipc: AtomicU64,
+    editor_matches: AtomicU64,
+    navigation_acks: AtomicU64,
+    last_editor_ipc: Mutex<Option<String>>,
+}
+
+/// Runtime counters exposed through `GET /v1/diagnostics` (token protected) so
+/// users and integration tests can verify that an editor extension is really
+/// polling, that targets were delivered and that acks came back. Contains no
+/// session content; `last_editor_ipc` is the VS Code window pipe identifier
+/// that the extension itself sends on every poll.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EngineDiagnostics {
+    pub editor_polls: u64,
+    pub editor_polls_with_ipc: u64,
+    pub editor_matches: u64,
+    pub navigation_acks: u64,
+    pub queued_editor_targets: usize,
+    pub queued_dsh_targets: usize,
+    pub last_editor_ipc: Option<String>,
 }
 
 impl Engine {
@@ -131,6 +153,11 @@ impl Engine {
             nav_notify: Notify::new(),
             editor_nav: Mutex::new(VecDeque::new()),
             editor_notify: Notify::new(),
+            editor_polls: AtomicU64::new(0),
+            editor_polls_with_ipc: AtomicU64::new(0),
+            editor_matches: AtomicU64::new(0),
+            navigation_acks: AtomicU64::new(0),
+            last_editor_ipc: Mutex::new(None),
         })
     }
 
@@ -460,6 +487,11 @@ impl Engine {
     pub async fn editor_poll(&self, ipc: Option<&str>, timeout: Duration) -> Option<NavigationTarget> {
         let deadline = tokio::time::Instant::now() + timeout;
         let wanted = ipc.map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
+        self.editor_polls.fetch_add(1, Ordering::Relaxed);
+        if let Some(value) = &wanted {
+            self.editor_polls_with_ipc.fetch_add(1, Ordering::Relaxed);
+            *self.last_editor_ipc.lock().expect("editor ipc lock poisoned") = Some(value.clone());
+        }
         let matches = |target: &NavigationTarget| -> bool {
             match &wanted {
                 None => true,
@@ -471,6 +503,7 @@ impl Engine {
                 let mut queue = self.editor_nav.lock().expect("editor nav lock poisoned");
                 if let Some(position) = queue.iter().position(matches) {
                     if let Some(target) = queue.remove(position) {
+                        self.editor_matches.fetch_add(1, Ordering::Relaxed);
                         return Some(target);
                     }
                 }
@@ -484,6 +517,7 @@ impl Engine {
                 let mut queue = self.editor_nav.lock().expect("editor nav lock poisoned");
                 if let Some(position) = queue.iter().position(matches) {
                     if let Some(target) = queue.remove(position) {
+                        self.editor_matches.fetch_add(1, Ordering::Relaxed);
                         return Some(target);
                     }
                 }
@@ -521,6 +555,7 @@ impl Engine {
         if id.trim().is_empty() {
             return false;
         }
+        self.navigation_acks.fetch_add(1, Ordering::Relaxed);
         let mut nav = self.nav.lock().expect("nav lock poisoned");
         nav.acked.push_back(id.to_string());
         while nav.acked.len() > 128 {
@@ -531,6 +566,20 @@ impl Engine {
 
     pub fn nav_acked(&self) -> Vec<String> {
         self.nav.lock().expect("nav lock poisoned").acked.iter().cloned().collect()
+    }
+
+    pub fn diagnostics(&self) -> EngineDiagnostics {
+        let queued_editor_targets = self.editor_nav.lock().expect("editor nav lock poisoned").len();
+        let queued_dsh_targets = self.nav.lock().expect("nav lock poisoned").queue.len();
+        EngineDiagnostics {
+            editor_polls: self.editor_polls.load(Ordering::Relaxed),
+            editor_polls_with_ipc: self.editor_polls_with_ipc.load(Ordering::Relaxed),
+            editor_matches: self.editor_matches.load(Ordering::Relaxed),
+            navigation_acks: self.navigation_acks.load(Ordering::Relaxed),
+            queued_editor_targets,
+            queued_dsh_targets,
+            last_editor_ipc: self.last_editor_ipc.lock().expect("editor ipc lock poisoned").clone(),
+        }
     }
 }
 
@@ -859,6 +908,12 @@ mod tests {
         assert_eq!(got.session_id, "codex-editor");
         // Queue is now empty for that window.
         assert!(engine.editor_poll(Some(r"\\.\pipe\vscode-ipc-win1"), Duration::from_millis(15)).await.is_none());
+        let diag = engine.diagnostics();
+        assert_eq!(diag.editor_polls, 3);
+        assert_eq!(diag.editor_polls_with_ipc, 3);
+        assert_eq!(diag.editor_matches, 1);
+        assert_eq!(diag.last_editor_ipc.as_deref(), Some(r"\\.\pipe\vscode-ipc-win1"));
+        assert_eq!(diag.queued_editor_targets, 0);
 
         // DSH target still goes to the DSH queue only.
         engine.request_navigation("dsh-1").unwrap();

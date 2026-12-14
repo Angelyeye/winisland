@@ -13,8 +13,8 @@ WinIsland 是 Windows 上的 AI 编程 Agent 控制岛：贴靠屏幕顶部、�
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.2.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
-| `WinIsland-0.2.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
+| `WinIsland_0.3.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
+| `WinIsland-0.3.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
 
 便携包内必须让 `winisland.exe` 与 `winisland-hook.exe` 保持在同一目录
 （安装 hooks 时要用后者）。首次启动后，屏幕顶部中央会出现一枚小岛，系统托盘
@@ -95,6 +95,11 @@ code --install-extension winisland-vscode-0.1.0.vsix
 不会上传任何内容。详见
 [packages/vscode-ext/README.md](../packages/vscode-ext/README.md)。
 
+> 实测提示：直接启动的 VS Code 1.150 窗口里，扩展宿主拿到的
+> `VSCODE_IPC_HOOK_CLI` 可能为空（OutputChannel 显示 `ipc=empty`）。此时核心把下一个
+> 编辑器跳转交给正在轮询的窗口，由它按 cwd / 终端名匹配终端，多窗口下可能先到先得；
+> 若扩展宿主能继承该变量则按窗口精确路由。
+
 ## 3. 日常使用
 
 ### 收起态小岛
@@ -169,8 +174,12 @@ code --install-extension winisland-vscode-0.1.0.vsix
   （`$DSH_HOME/storages/cost-tracker-records.json`，默认 `~/.dsh/...`，只读），
   显示滚动 **24h / 7d** 的 ¥ 花费、token 总量与调用次数；账本缺失或损坏时静默跳过。
   花费类窗口没有百分比，不触发阈值告警。
-- **Antigravity**：配额采集器尚在接入中（协议、存储、告警与界面已就绪，可接受
-  外部推送的用量数据）。
+- **Antigravity**：自动调用官方 CLI 的只读子命令 `agy.exe usage --json`（需要
+  Antigravity CLI **≥ 1.5.22** 并已登录；本机 1.5.30 验证通过），显示 Gemini 5h/7d
+  与 Claude/GPT 5h/7d 的已用百分比与重置倒计时。后台每 60 秒查询一次，单次硬超时
+  10 秒（官方 CLI 通常需 4–6 秒，超时/缺失/未登录时会跳过本次并在约 8 秒后重试）；
+  不读取任何 token/cookie，不打印 CLI 输出。可用环境变量 `ANTIGRAVITY_CLI_PATH`
+  指定 CLI，`ANTIGRAVITY_HOME` 覆盖状态根目录。
 
 ### 设置页
 
@@ -213,6 +222,18 @@ code --install-extension winisland-vscode-0.1.0.vsix
 3. Antigravity 桌面端继续使用窗口激活；在 VS Code 系列集成终端中的会话优先交给
    上面的编辑器扩展处理。
 
+### 高级：本地 API 与诊断
+
+除插件使用的端点外，本机脚本也可以复用 `connection.json` 里的端口与 token：
+
+- `POST /v1/navigation/request`，body `{"session_id":"..."}`：请求回到该会话并返回
+  `NavigationTarget`；未知会话返回 404。
+- `GET /v1/diagnostics`：查看编辑器桥计数（长轮询次数、带 IPC 的轮询次数、命中数、
+  ack 数、队列长度与最近一次 `ipc`），可用来确认 VS Code 扩展是否真的在轮询/回执。
+
+除 `/v1/health` 外都需要请求头 `x-winisland-token: <connection.json 中的 token>`；服务
+只监听 `127.0.0.1`。
+
 ## 4. 隐私与数据
 
 - WinIsland 不需要账号，没有默认遥测，不会上传对话内容。
@@ -237,7 +258,7 @@ code --install-extension winisland-vscode-0.1.0.vsix
 | DSH 卡片不出现 / 审批没有反应 | 确认 DSH 插件已安装并重启 profile；确认 WinIsland 正在运行且 `connection.json` 存在；查看 DSH 日志及 `packages/dsh-plugin/README.md` 的排查章节 |
 | DSH 点击跳转没有切换会话 | 需要打开对应的 DSH Web/桌面页面；页面关闭时只记录请求 |
 | 岛抢走了输入焦点 | 只有焦点位于岛内文本框时才会临时接管键盘；离开输入框自动恢复不抢焦点。若异常请提交 issue 并附日志 |
-| 用量一直为空 | Codex 需本机有近 8 天内的本地 rollout 记录；Antigravity/DSH 自动采集尚未接入 |
+| 用量一直为空 | Codex 需本机有近 8 天内的本地 rollout 记录；DSH 需 cost-tracker 账本存在（`~/.dsh/storages/cost-tracker-records.json`）；Antigravity 需安装 ≥ 1.5.22 的 `agy.exe` 并已登录（每次查询约 4–6 秒，单次 10 秒超时；可设 `ANTIGRAVITY_CLI_PATH`）。三者缺失或失败时静默跳过 |
 | 安装包被 SmartScreen 拦截 | 当前预览版未签名；可选择「更多信息 → 仍要运行」或使用便携包 |
 
 提交问题时请附上版本、Windows 版本、相关 Agent 版本、复现步骤与脱敏后的日志。
