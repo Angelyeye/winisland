@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
-use tauri_plugin_global_shortcut::ShortcutState;
+use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut, ShortcutState};
 use winisland_core::engine::{AppSnapshot, Engine};
 use winisland_core::protocol::Decision;
 use winisland_core::server::LocalServer;
@@ -29,6 +29,7 @@ use winisland_core::paths;
 const EVENT_SNAPSHOT: &str = "winisland://snapshot";
 const EVENT_EXPANDED: &str = "winisland://expanded";
 const EVENT_QUIET: &str = "winisland://quiet";
+const EVENT_SWITCHER: &str = "winisland://switcher";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -44,6 +45,16 @@ struct UiPrefs {
     /// Case-insensitive keywords: matching sessions are hidden, silent and never toast.
     #[serde(default)]
     silent_rules: Vec<String>,
+    /// Do-not-disturb window in local minutes since midnight.
+    #[serde(default)]
+    quiet_hours_enabled: bool,
+    #[serde(default)]
+    quiet_start_minute: u32,
+    #[serde(default)]
+    quiet_end_minute: u32,
+    /// Glance mode: completions stay quiet and only show a pale green dot.
+    #[serde(default)]
+    glance: bool,
 }
 
 impl Default for UiPrefs {
@@ -54,6 +65,10 @@ impl Default for UiPrefs {
             notifications: true,
             language: "zh".to_string(),
             silent_rules: Vec::new(),
+            quiet_hours_enabled: false,
+            quiet_start_minute: 22 * 60,
+            quiet_end_minute: 7 * 60,
+            glance: false,
         }
     }
 }
@@ -81,6 +96,8 @@ impl UiPrefs {
             }
         }
         self.silent_rules = rules;
+        self.quiet_start_minute %= 1440;
+        self.quiet_end_minute %= 1440;
         self
     }
 }
@@ -355,6 +372,22 @@ fn toggle_from_backend(app: &AppHandle) {
     let _ = window.emit(EVENT_EXPANDED, now_expanded);
 }
 
+/// Expand the island if needed and open the quick session switcher palette.
+fn open_switcher_from_backend(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    if state.auto_hidden.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(window) = app.get_webview_window("island") else { return };
+    if !state.expanded.load(Ordering::SeqCst) {
+        let prefs = load_prefs(&state.data_dir);
+        platform::position_island(&window, true, prefs.panel_height, prefs.top_offset);
+        state.expanded.store(true, Ordering::SeqCst);
+        let _ = window.emit(EVENT_EXPANDED, true);
+    }
+    let _ = window.emit(EVENT_SWITCHER, true);
+}
+
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -418,6 +451,26 @@ fn clip_text(text: &str, max_chars: usize) -> String {
     out
 }
 
+/// Is `minute` (local minutes since midnight) inside the configured quiet
+/// window? Windows that wrap past midnight (22:00 → 07:00) are supported;
+/// start == end is treated as "no window" to avoid accidental all-day silence.
+pub(crate) fn quiet_hours_now(prefs: &UiPrefs, minute: u32) -> bool {
+    if !prefs.quiet_hours_enabled {
+        return false;
+    }
+    let start = prefs.quiet_start_minute % 1440;
+    let end = prefs.quiet_end_minute % 1440;
+    let minute = minute % 1440;
+    if start == end {
+        return false;
+    }
+    if start < end {
+        minute >= start && minute < end
+    } else {
+        minute >= start || minute < end
+    }
+}
+
 fn session_matches_silent_rules(session: &winisland_core::Session, rules: &[String]) -> bool {
     if rules.is_empty() {
         return false;
@@ -459,7 +512,10 @@ fn spawn_notification_task(app: AppHandle, engine: Arc<Engine>) {
             let Some(prev) = previous.replace(snapshot.clone()) else { continue };
             let Some(state) = app.try_state::<AppState>() else { continue };
             let prefs = load_prefs(&state.data_dir);
-            if !prefs.notifications || state.auto_hidden.load(Ordering::SeqCst) {
+            if !prefs.notifications
+                || state.auto_hidden.load(Ordering::SeqCst)
+                || quiet_hours_now(&prefs, platform::local_minutes_now())
+            {
                 continue;
             }
             let english = prefs.language == "en";
@@ -514,6 +570,9 @@ fn spawn_notification_task(app: AppHandle, engine: Arc<Engine>) {
                 let name = session_display_title(session);
                 match session.status {
                     SessionStatus::Done => {
+                        if prefs.glance {
+                            continue;
+                        }
                         let title =
                             if english { format!("Task complete · {name}") } else { format!("任务完成 · {name}") };
                         let body = clip_text(session.last_result.as_deref().unwrap_or(""), 170);
@@ -546,19 +605,19 @@ fn spawn_fullscreen_watcher(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_millis(1500));
         interval.tick().await;
+        let mut last_quiet: Option<bool> = None;
         loop {
             interval.tick().await;
             let Some(state) = app.try_state::<AppState>() else { continue };
             let Some(window) = app.get_webview_window("island") else { continue };
             let fullscreen = platform::is_fullscreen_foreground(std::process::id());
             let hidden = state.auto_hidden.load(Ordering::SeqCst);
+            let prefs = load_prefs(&state.data_dir);
             if fullscreen && !hidden {
                 let _ = window.hide();
                 state.auto_hidden.store(true, Ordering::SeqCst);
-                let _ = app.emit(EVENT_QUIET, true);
                 tracing::info!("fullscreen foreground detected — island hidden");
             } else if !fullscreen && hidden {
-                let prefs = load_prefs(&state.data_dir);
                 platform::apply_island_styles(&window, true);
                 platform::position_island(
                     &window,
@@ -569,8 +628,13 @@ fn spawn_fullscreen_watcher(app: AppHandle) {
                 let _ = window.show();
                 platform::apply_island_styles(&window, true);
                 state.auto_hidden.store(false, Ordering::SeqCst);
-                let _ = app.emit(EVENT_QUIET, false);
                 tracing::info!("fullscreen foreground ended — island restored");
+            }
+            let quiet = fullscreen || quiet_hours_now(&prefs, platform::local_minutes_now());
+            if last_quiet != Some(quiet) {
+                last_quiet = Some(quiet);
+                let _ = app.emit(EVENT_QUIET, quiet);
+                tracing::info!(quiet, "quiet state changed");
             }
         }
     });
@@ -607,15 +671,21 @@ fn main() {
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .plugin(
+        .plugin({
+            let toggle = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyI);
+            let switcher = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyO);
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
+                .with_handler(move |app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        toggle_from_backend(app);
+                        if shortcut == &toggle {
+                            toggle_from_backend(app);
+                        } else if shortcut == &switcher {
+                            open_switcher_from_backend(app);
+                        }
                     }
                 })
-                .build(),
-        )
+                .build()
+        })
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             // A second launch simply reveals the existing island.
             if let Some(state) = app.try_state::<AppState>() {
@@ -782,10 +852,15 @@ fn main() {
                 }
                 {
                     use tauri_plugin_global_shortcut::GlobalShortcutExt;
-                    if let Err(err) = app.global_shortcut().register("CommandOrControl+Alt+I") {
-                        tracing::warn!(error = %err, "failed to register global shortcut CommandOrControl+Alt+I");
-                    } else {
-                        tracing::info!("global shortcut CommandOrControl+Alt+I registered");
+                    for shortcut in [
+                        Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyI),
+                        Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyO),
+                    ] {
+                        if let Err(err) = app.global_shortcut().register(shortcut) {
+                            tracing::warn!(error = %err, %shortcut, "failed to register global shortcut");
+                        } else {
+                            tracing::info!(%shortcut, "global shortcut registered");
+                        }
                     }
                 }
                 spawn_notification_task(handle.clone(), engine.clone());
@@ -832,6 +907,7 @@ mod tests {
                 "  ".into(),
                 "x".repeat(300),
             ],
+            ..UiPrefs::default()
         };
         let clean = messy.sanitized();
         assert_eq!(clean.top_offset, 48);
@@ -841,6 +917,37 @@ mod tests {
         assert_eq!(clean.silent_rules.len(), 2);
         assert_eq!(clean.silent_rules[0], "billing");
         assert_eq!(clean.silent_rules[1].chars().count(), 80);
+    }
+
+    #[test]
+    fn quiet_hours_cover_wrapping_daytime_and_disabled_cases() {
+        let mut prefs = UiPrefs::default();
+        assert!(!prefs.quiet_hours_enabled);
+        assert!(!quiet_hours_now(&prefs, 23 * 60));
+        // Default window 22:00 → 07:00 wraps midnight.
+        prefs.quiet_hours_enabled = true;
+        assert!(!quiet_hours_now(&prefs, 21 * 60 + 59));
+        assert!(quiet_hours_now(&prefs, 22 * 60));
+        assert!(quiet_hours_now(&prefs, 23 * 60 + 30));
+        assert!(quiet_hours_now(&prefs, 0));
+        assert!(quiet_hours_now(&prefs, 6 * 60 + 59));
+        assert!(!quiet_hours_now(&prefs, 7 * 60));
+        assert!(!quiet_hours_now(&prefs, 12 * 60));
+        // Daytime window 09:00 → 17:00.
+        prefs.quiet_start_minute = 9 * 60;
+        prefs.quiet_end_minute = 17 * 60;
+        assert!(quiet_hours_now(&prefs, 9 * 60));
+        assert!(quiet_hours_now(&prefs, 16 * 60 + 59));
+        assert!(!quiet_hours_now(&prefs, 17 * 60));
+        assert!(!quiet_hours_now(&prefs, 8 * 60 + 59));
+        // Equal endpoints are not an all-day silence.
+        prefs.quiet_start_minute = 600;
+        prefs.quiet_end_minute = 600;
+        assert!(!quiet_hours_now(&prefs, 600));
+        // Out-of-range minutes are normalised by sanitized().
+        let clean = UiPrefs { quiet_start_minute: 2000, quiet_end_minute: u32::MAX, ..UiPrefs::default() }.sanitized();
+        assert_eq!(clean.quiet_start_minute, 2000 % 1440);
+        assert_eq!(clean.quiet_end_minute, u32::MAX % 1440);
     }
 
     #[test]

@@ -167,6 +167,10 @@ export interface UiPrefs {
   notifications?: boolean;
   language?: string;
   silent_rules?: string[];
+  quiet_hours_enabled?: boolean;
+  quiet_start_minute?: number;
+  quiet_end_minute?: number;
+  glance?: boolean;
 }
 
 export interface AppInfo {
@@ -229,6 +233,10 @@ export interface LocalPrefs {
   sound: boolean;
   notifications: boolean;
   silentRules: string[];
+  quietHours: boolean;
+  quietStart: number;
+  quietEnd: number;
+  glance: boolean;
 }
 
 export interface Toast {

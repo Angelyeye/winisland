@@ -8,6 +8,7 @@ import { AgentBadge } from './components/Bits';
 import { SessionCard } from './components/SessionCard';
 import { UsagePanel } from './components/UsagePanel';
 import { SettingsPanel } from './components/SettingsPanel';
+import { Switcher } from './components/Switcher';
 import type { AppSnapshot } from './types';
 
 function useNow(intervalMs = 1000): number {
@@ -43,6 +44,7 @@ function Pill({ now }: { now: number }) {
   const t = useStore((s) => s.t);
   const snapshot = useStore((s) => s.snapshot);
   const silentRules = useStore((s) => s.prefs.silentRules);
+  const glance = useStore((s) => s.prefs.glance);
   const filtered = snapshot ? filterSilentSnapshot(snapshot, silentRules) : null;
   const sessions = filtered?.sessions ?? [];
   const pendingTotal = filtered?.pending_total ?? 0;
@@ -51,7 +53,7 @@ function Pill({ now }: { now: number }) {
   const unread = sessions.filter((s) => s.unread > 0).length;
 
   let text: string;
-  let tone: 'waiting' | 'working' | 'error' | 'unread' | 'calm';
+  let tone: 'waiting' | 'working' | 'error' | 'unread' | 'done' | 'calm';
   if (pendingTotal > 0) {
     text = t('pill.waiting', { n: pendingTotal });
     tone = 'waiting';
@@ -62,8 +64,13 @@ function Pill({ now }: { now: number }) {
     text = t('pill.error', { n: errors });
     tone = 'error';
   } else if (unread > 0) {
-    text = t('pill.unread', { n: unread });
-    tone = 'unread';
+    if (glance) {
+      text = t('pill.doneGlance');
+      tone = 'done';
+    } else {
+      text = t('pill.unread', { n: unread });
+      tone = 'unread';
+    }
   } else {
     text = t('pill.quiet');
     tone = 'calm';
@@ -247,6 +254,7 @@ export default function App() {
   const snapshot = useStore((s) => s.snapshot);
   const toast = useStore((s) => s.toast);
   const quiet = useStore((s) => s.quiet);
+  const switcherOpen = useStore((s) => s.switcherOpen);
   const now = useNow(1000);
   const leaveTimer = useRef<number | null>(null);
   const lastSnapshot = useRef<AppSnapshot | null>(null);
@@ -268,7 +276,10 @@ export default function App() {
       const beforeVisible = filterSilentSnapshot(previous, rules);
       const afterVisible = filterSilentSnapshot(snapshot, rules);
       if (state.prefs.sound && !state.quiet) {
-        for (const cue of deriveSounds(beforeVisible, afterVisible)) playSound(cue);
+        for (const cue of deriveSounds(beforeVisible, afterVisible)) {
+          if (cue === 'done' && state.prefs.glance) continue;
+          playSound(cue);
+        }
       }
       const before = pendingIds(beforeVisible);
       let hadNew = false;
@@ -339,6 +350,7 @@ export default function App() {
       onPointerLeave={onPointerLeave}
     >
       {!ready ? null : expanded ? <ExpandedPanel now={now} /> : <Pill now={now} />}
+      {ready && switcherOpen && <Switcher />}
       {toast && <div className={`toast kind-${toast.kind}`}>{toast.text}</div>}
     </div>
   );

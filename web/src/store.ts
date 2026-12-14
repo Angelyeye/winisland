@@ -29,7 +29,17 @@ const defaultPrefs: LocalPrefs = {
   sound: true,
   notifications: true,
   silentRules: [],
+  quietHours: false,
+  quietStart: 22 * 60,
+  quietEnd: 7 * 60,
+  glance: false,
 };
+
+function normalizeMinutes(raw: unknown, fallback: number): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return ((Math.round(value) % 1440) + 1440) % 1440;
+}
 
 function normalizeRules(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -59,6 +69,10 @@ function loadPrefs(): LocalPrefs {
       lang: normalizeLang(parsed.lang),
       hoverDelay: Math.min(2000, Math.max(80, Number(parsed.hoverDelay) || defaultPrefs.hoverDelay)),
       silentRules: normalizeRules((parsed as Partial<LocalPrefs>).silentRules),
+      quietHours: parsed.quietHours === true,
+      quietStart: normalizeMinutes(parsed.quietStart, defaultPrefs.quietStart),
+      quietEnd: normalizeMinutes(parsed.quietEnd, defaultPrefs.quietEnd),
+      glance: parsed.glance === true,
     };
   } catch {
     return { ...defaultPrefs };
@@ -130,6 +144,7 @@ export interface WinState {
   prevSnapshot: AppSnapshot | null;
   integrations: IntegrationStatus[];
   quiet: boolean;
+  switcherOpen: boolean;
   archived: Session[];
 
   init: () => Promise<void>;
@@ -139,6 +154,7 @@ export interface WinState {
   collapse: (force?: boolean) => Promise<void>;
   setExpandedFromBackend: (expanded: boolean) => void;
   setPinned: (pinned: boolean) => void;
+  setSwitcherOpen: (open: boolean) => void;
   setTab: (tab: Tab) => void;
   updatePrefs: (patch: Partial<LocalPrefs>) => void;
   commitBackendPrefs: (prefs: UiPrefs) => Promise<void>;
@@ -173,6 +189,7 @@ export const useStore = create<WinState>()((set, get) => ({
   toast: null,
   integrations: [],
   quiet: false,
+  switcherOpen: false,
   archived: [],
 
   init: async () => {
@@ -207,6 +224,7 @@ export const useStore = create<WinState>()((set, get) => ({
       });
       await listeners.expanded((expanded) => set({ expanded }));
       await listeners.quiet((quiet) => set({ quiet }));
+      await listeners.switcher(() => set({ switcherOpen: true }));
       const list = await api.getIntegrations();
       if (list) set({ integrations: list });
       const archived = await api.getArchivedSessions();
@@ -219,6 +237,7 @@ export const useStore = create<WinState>()((set, get) => ({
         tab: (params.get('tab') as Tab) || 'sessions',
         pinned: params.has('pinned'),
         integrations: demoIntegrations(),
+        switcherOpen: params.has('switcher'),
       });
       const langParam = params.get('lang');
       if (langParam === 'en' || langParam === 'zh') {
@@ -260,16 +279,36 @@ export const useStore = create<WinState>()((set, get) => ({
 
   setExpandedFromBackend: (expanded) => set({ expanded }),
   setPinned: (pinned) => set({ pinned }),
+  setSwitcherOpen: (open) => set({ switcherOpen: open }),
   setTab: (tab) => set({ tab }),
 
   updatePrefs: (patch) => {
     const prefs = { ...get().prefs, ...patch };
     savePrefs(prefs);
     set({ prefs });
-    if (isTauri && !get().demo && ('notifications' in patch || 'lang' in patch || 'silentRules' in patch)) {
+    if (
+      isTauri &&
+      !get().demo &&
+      ('notifications' in patch ||
+        'lang' in patch ||
+        'silentRules' in patch ||
+        'quietHours' in patch ||
+        'quietStart' in patch ||
+        'quietEnd' in patch ||
+        'glance' in patch)
+    ) {
       const backend = get().backendPrefs;
       void api
-        .setPrefs({ ...backend, notifications: prefs.notifications, language: prefs.lang, silent_rules: prefs.silentRules })
+        .setPrefs({
+          ...backend,
+          notifications: prefs.notifications,
+          language: prefs.lang,
+          silent_rules: prefs.silentRules,
+          quiet_hours_enabled: prefs.quietHours,
+          quiet_start_minute: prefs.quietStart,
+          quiet_end_minute: prefs.quietEnd,
+          glance: prefs.glance,
+        })
         .then((saved) => {
           if (saved) set({ backendPrefs: saved });
         });
@@ -283,6 +322,12 @@ export const useStore = create<WinState>()((set, get) => ({
       notifications: prefs.notifications ?? get().backendPrefs.notifications ?? get().prefs.notifications,
       language: prefs.language ?? get().backendPrefs.language ?? get().prefs.lang,
       silent_rules: prefs.silent_rules ?? get().backendPrefs.silent_rules ?? get().prefs.silentRules,
+      quiet_hours_enabled:
+        prefs.quiet_hours_enabled ?? get().backendPrefs.quiet_hours_enabled ?? get().prefs.quietHours,
+      quiet_start_minute:
+        prefs.quiet_start_minute ?? get().backendPrefs.quiet_start_minute ?? get().prefs.quietStart,
+      quiet_end_minute: prefs.quiet_end_minute ?? get().backendPrefs.quiet_end_minute ?? get().prefs.quietEnd,
+      glance: prefs.glance ?? get().backendPrefs.glance ?? get().prefs.glance,
     };
     set({ backendPrefs: clean });
     if (get().demo) return;

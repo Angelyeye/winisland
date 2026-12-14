@@ -49,6 +49,19 @@ function Toggle({
   );
 }
 
+function minutesToTime(total: number): string {
+  const minutes = ((Math.round(total) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+function timeToMinutes(value: string, fallback: number): number {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value);
+  if (!match) return fallback;
+  const hours = Math.min(23, Number(match[1]));
+  const minutes = Math.min(59, Number(match[2]));
+  return hours * 60 + minutes;
+}
+
 export function SettingsPanel() {
   const t = useStore((s) => s.t);
   const prefs = useStore((s) => s.prefs);
@@ -191,6 +204,9 @@ export function SettingsPanel() {
         <Row label={t('settings.hotkey')} hint={t('settings.hotkeyHint')}>
           <span className="kbd">Ctrl + Alt + I</span>
         </Row>
+        <Row label={t('settings.switcherHotkey')} hint={t('settings.switcherHotkeyHint')}>
+          <span className="kbd">Ctrl + Alt + O</span>
+        </Row>
       </Section>
 
       <Section title={t('settings.display')}>
@@ -225,6 +241,13 @@ export function SettingsPanel() {
             label={t('settings.notifications')}
           />
         </Row>
+        <Row label={t('settings.glance')} hint={t('settings.glanceHint')}>
+          <Toggle
+            checked={prefs.glance}
+            onChange={(next) => updatePrefs({ glance: next })}
+            label={t('settings.glance')}
+          />
+        </Row>
         <Row label={t('settings.reduceMotion')}>
           <Toggle
             checked={prefs.reduceMotion}
@@ -234,6 +257,36 @@ export function SettingsPanel() {
         </Row>
         <Row label={t('settings.startup')}>
           <Toggle checked={startup} onChange={(next) => void onStartup(next)} label={t('settings.startup')} />
+        </Row>
+      </Section>
+
+      <Section title={t('settings.quietHours')}>
+        <Row label={t('settings.quietHours')} hint={t('settings.quietHoursHint')}>
+          <Toggle
+            checked={prefs.quietHours}
+            onChange={(next) => updatePrefs({ quietHours: next })}
+            label={t('settings.quietHours')}
+          />
+        </Row>
+        <Row label={t('settings.quietHoursStart')}>
+          <input
+            type="time"
+            className="time-input"
+            aria-label={t('settings.quietHoursStart')}
+            value={minutesToTime(prefs.quietStart)}
+            disabled={!prefs.quietHours}
+            onChange={(event) => updatePrefs({ quietStart: timeToMinutes(event.target.value, prefs.quietStart) })}
+          />
+        </Row>
+        <Row label={t('settings.quietHoursEnd')}>
+          <input
+            type="time"
+            className="time-input"
+            aria-label={t('settings.quietHoursEnd')}
+            value={minutesToTime(prefs.quietEnd)}
+            disabled={!prefs.quietHours}
+            onChange={(event) => updatePrefs({ quietEnd: timeToMinutes(event.target.value, prefs.quietEnd) })}
+          />
         </Row>
       </Section>
 

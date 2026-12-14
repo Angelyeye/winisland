@@ -54,6 +54,14 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
   from the Sessions tab (`get_archived_sessions` command).
 - **Global shortcut**: `Ctrl+Alt+I` toggles the island from any window (via
   `tauri-plugin-global-shortcut`).
+- **Quiet hours**: a configurable local-time window (wraps past midnight) that
+  suppresses sound cues, auto-expand and Windows toasts while still showing
+  request cards; the island tracks and broadcasts the effective quiet state.
+- **Glance completion mode**: completions stay quiet (no completion sound or
+  toast) and surface as a pale green pill state / green dots instead.
+- **Quick session switcher**: `Ctrl+Alt+O` expands the island and opens a
+  searchable palette (title / project / model / prompt filter, arrow keys,
+  Enter to jump, Esc to close) that briefly takes keyboard focus for typing.
 - **Terminal activation fallback**: Codex / Antigravity CLI sessions running
   in Windows Terminal (`WT_SESSION`), WezTerm (`WEZTERM_PANE`, pane-level via
   `wezterm cli activate-pane`) or classic consoles are brought to the

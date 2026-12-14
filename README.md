@@ -32,8 +32,9 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 | 自动发现 / 用量采集（Codex rollout、Antigravity 配额、DSH 账本） | 🚧 部分 | Codex rollout 解析已完成并在真机验证；Antigravity / DSH 采集器待接入 |
 | 精确跳转（Codex 深链 / DSH 页面定向 / VS Code 系列终端 / Antigravity / 终端回退） | ✅ 已实现，60 项扩展测试 | VS Code 系列集成终端通过 [VS Code 扩展](./packages/vscode-ext/README.md) 回到对应终端（按 `VSCODE_IPC_HOOK_CLI` 路由窗口）；Windows Terminal / WezTerm / conhost 提供应用级终端激活回退；Windows Terminal 精确 tab 桥待做 |
 | Windows 系统通知 Toast | ✅ 已实现 | 新审批/提问/计划、任务完成、出错时发送；可在设置关闭；中英文案跟随语言 |
-| 全屏自动隐藏与静默 | ✅ 已实现 | 前台全屏应用时隐藏岛并暂停提示音/自动展开，退出后恢复；安静时段与 Glance 模式待做 |
-| 静默规则 / 归档恢复 / 全局快捷键 | ✅ 已实现 | 按关键词隐藏并静音会话（前后端一致）；会话页可展开「已归档」并恢复卡片；`Ctrl+Alt+I` 全局展开/收起（`Ctrl` = Control） |
+| 全屏自动隐藏与静默 | ✅ 已实现 | 前台全屏应用时隐藏岛并暂停提示音/自动展开，退出后恢复 |
+| 安静时段与 Glance 完成模式 | ✅ 已实现 | 安静时段（可跨午夜）内不响铃、不自动展开、不发通知；Glance 模式下完成只显示淡绿色提示，不响铃/不弹通知 |
+| 静默规则 / 归档恢复 / 全局快捷键 / 会话切换器 | ✅ 已实现 | 关键词隐藏并静音（前后端一致）；「已归档」折叠区可恢复卡片；`Ctrl+Alt+I` 展开/收起；`Ctrl+Alt+O` 打开可搜索的快速跳转面板（↑↓ / Enter / Esc） |
 | WSL、SSH Remote、Bark、扩展系统、自动更新 | 🚧 路线图 | 见 [ROADMAP.md](./docs/ROADMAP.md) |
 
 <p>
@@ -44,6 +45,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
   <img src="docs/assets/preview-usage.png" width="340" alt="用量面板" />
   <img src="docs/assets/preview-settings.png" width="320" alt="设置面板" />
   <img src="docs/assets/preview-integrations.png" width="300" alt="Agent 集成管理" />
+  <img src="docs/assets/preview-switcher.png" width="300" alt="会话切换器（Ctrl+Alt+O）" />
 </p>
 
 > 截图来自 UI 的演示数据预览（`web/` 的 `Preview` 模式），用于展示组件与布局。
@@ -89,7 +91,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 crates/
   core/       协议、reducer、SQLite、用量告警、engine、适配器、HTTP/命名管道服务（Rust，120 项单测）
   helper/     winisland-hook.exe：Codex / Antigravity hooks 桥（无控制台窗口，fail-open）
-  app/        Tauri 2 桌面壳：灵动岛窗口、托盘、单实例、系统通知、全屏隐藏、全局快捷键、终端回退、命令、日志（7 项集成测试）
+  app/        Tauri 2 桌面壳：灵动岛窗口、托盘、单实例、系统通知、全屏隐藏、全局快捷键、安静时段、终端回退、命令、日志（8 项集成测试）
 web/          React 19 + TypeScript + Vite + Zustand 界面（中 / 英）
 packages/
   dsh-plugin/ DeepSeek Harness Cordis 插件（host + relay + web client + 安装生成器，58 项测试）
@@ -135,7 +137,7 @@ cargo run -p winisland
 运行测试：
 
 ```powershell
-cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（136 项）
+cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（137 项）
 cd packages/dsh-plugin; node --test
 cd ../vscode-ext; node --test   # VS Code 跳转扩展（60 项）
 # 一次跑完前端构建 + Rust + 插件：pwsh scripts/check.ps1

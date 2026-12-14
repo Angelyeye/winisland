@@ -70,7 +70,7 @@ jobs:
           New-Item -ItemType Directory -Force artifacts, target/portable/WinIsland | Out-Null
           Copy-Item target/release/winisland.exe target/portable/WinIsland/
           Copy-Item target/release/winisland-hook.exe target/portable/WinIsland/
-          Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md, target/portable/WinIsland/
+          foreach ($doc in 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md') { Copy-Item $doc target/portable/WinIsland/ }
           Copy-Item packages/vscode-ext/dist/*.vsix target/portable/WinIsland/
           Compress-Archive -Path target/portable/WinIsland -DestinationPath "artifacts/WinIsland-$version-windows-x64-portable.zip" -Force
           Copy-Item packages/vscode-ext/dist/*.vsix artifacts/ -Force

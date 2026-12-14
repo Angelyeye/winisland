@@ -9,6 +9,7 @@ use tauri::WebviewWindow;
 use windows::core::{BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW,
@@ -315,6 +316,14 @@ pub fn get_startup_enabled() -> bool {
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
+}
+
+/// Current wall-clock time as minutes since local midnight (0..1439).
+pub fn local_minutes_now() -> u32 {
+    unsafe {
+        let st = GetLocalTime();
+        (st.wHour as u32 % 24) * 60 + (st.wMinute as u32 % 60)
+    }
 }
 
 /// True when the foreground window (of another process) covers its entire
