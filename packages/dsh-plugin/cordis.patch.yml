@@ -1,0 +1,3 @@
+- insert:
+    - id: winisland-dsh-plugin
+      name: '@winisland/dsh-plugin'

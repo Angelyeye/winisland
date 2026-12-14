@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/helper"]
+members = ["crates/core", "crates/helper", "crates/app"]
 exclude = ["web", "packages/dsh-plugin", "packages/vscode-ext"]
 
 [workspace.package]

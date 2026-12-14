@@ -1,0 +1,369 @@
+import { create } from 'zustand';
+import { api, isTauri, listeners } from './api';
+import { demoSnapshot } from './demo';
+import { normalizeLang, translate, type MessageKey } from './i18n';
+import { playSound, type SoundKind } from './sound';
+import type {
+  AppInfo,
+  AppSnapshot,
+  DecideResult,
+  DecisionPayload,
+  JumpResult,
+  LocalPrefs,
+  Session,
+  Toast,
+  UiPrefs,
+} from './types';
+
+export type Tab = 'sessions' | 'usage' | 'settings';
+
+const PREFS_KEY = 'winisland.prefs.v1';
+
+const defaultPrefs: LocalPrefs = {
+  lang: 'zh',
+  hoverDelay: 420,
+  showModel: true,
+  showSpeed: false,
+  reduceMotion: false,
+  sound: true,
+};
+
+function loadPrefs(): LocalPrefs {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return { ...defaultPrefs };
+    const parsed = JSON.parse(raw) as Partial<LocalPrefs>;
+    return {
+      ...defaultPrefs,
+      ...parsed,
+      lang: normalizeLang(parsed.lang),
+      hoverDelay: Math.min(2000, Math.max(80, Number(parsed.hoverDelay) || defaultPrefs.hoverDelay)),
+    };
+  } catch {
+    return { ...defaultPrefs };
+  }
+}
+
+function savePrefs(prefs: LocalPrefs): void {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    /* storage is best effort */
+  }
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// ---------------------------------------------------------------------------
+// Demo runtime: lets the UI run in a plain browser for previews/screenshots.
+// ---------------------------------------------------------------------------
+
+function demoAfterDecision(snapshot: AppSnapshot, decision: DecisionPayload): AppSnapshot {
+  const now = Date.now();
+  const sessions = snapshot.sessions.map((session) => {
+    if (!session.pending.some((p) => p.id === decision.request_id)) return session;
+    const pending = session.pending.filter((p) => p.id !== decision.request_id);
+    const status = pending.length
+      ? pending[0].kind === 'approval'
+        ? 'waiting_approval'
+        : pending[0].kind === 'question'
+          ? 'waiting_question'
+          : 'waiting_plan'
+      : 'working';
+    return { ...session, pending, status, updated_at: now, last_event_at: now } as Session;
+  });
+  return {
+    ...snapshot,
+    sessions,
+    pending_total: sessions.reduce((sum, s) => sum + s.pending.length, 0),
+    revision: snapshot.revision + 1,
+    generated_at: now,
+  };
+}
+
+function patchDemoSession(snapshot: AppSnapshot, id: string, patch: Partial<Session> | null): AppSnapshot {
+  const now = Date.now();
+  const sessions = snapshot.sessions
+    .map((s) => (s.id === id ? (patch ? ({ ...s, ...patch } as Session) : null) : s))
+    .filter((s): s is Session => s !== null);
+  return {
+    ...snapshot,
+    sessions,
+    pending_total: sessions.reduce((sum, s) => sum + s.pending.length, 0),
+    revision: snapshot.revision + 1,
+    generated_at: now,
+  };
+}
+
+export interface WinState {
+  ready: boolean;
+  demo: boolean;
+  snapshot: AppSnapshot | null;
+  appInfo: AppInfo | null;
+  backendPrefs: UiPrefs;
+  prefs: LocalPrefs;
+  expanded: boolean;
+  pinned: boolean;
+  tab: Tab;
+  toast: Toast | null;
+  prevSnapshot: AppSnapshot | null;
+
+  init: () => Promise<void>;
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string;
+  showToast: (text: string, kind?: Toast['kind']) => void;
+  expand: () => Promise<void>;
+  collapse: (force?: boolean) => Promise<void>;
+  setExpandedFromBackend: (expanded: boolean) => void;
+  setPinned: (pinned: boolean) => void;
+  setTab: (tab: Tab) => void;
+  updatePrefs: (patch: Partial<LocalPrefs>) => void;
+  commitBackendPrefs: (prefs: UiPrefs) => Promise<void>;
+  decide: (decision: DecisionPayload) => Promise<DecideResult>;
+  markRead: (sessionId: string) => Promise<void>;
+  archiveSession: (sessionId: string, archived: boolean) => Promise<void>;
+  dismissSession: (sessionId: string) => Promise<void>;
+  jumpToSession: (sessionId: string) => Promise<JumpResult>;
+  toggleStartup: (enabled: boolean) => Promise<boolean>;
+  openDataDir: () => Promise<void>;
+  refreshInfo: () => Promise<void>;
+}
+
+let initialized = false;
+let toastCounter = 1;
+
+export const useStore = create<WinState>()((set, get) => ({
+  ready: false,
+  demo: false,
+  snapshot: null,
+  prevSnapshot: null,
+  appInfo: null,
+  backendPrefs: { top_offset: 0, panel_height: 640 },
+  prefs: loadPrefs(),
+  expanded: false,
+  pinned: false,
+  tab: 'sessions',
+  toast: null,
+
+  init: async () => {
+    if (initialized) return;
+    initialized = true;
+    const params = new URLSearchParams(window.location.search);
+    if (isTauri) {
+      const [snapshot, info, backendPrefs] = await Promise.all([api.getSnapshot(), api.getAppInfo(), api.getPrefs()]);
+      set({
+        snapshot,
+        appInfo: info,
+        backendPrefs: backendPrefs ?? get().backendPrefs,
+        demo: false,
+      });
+      await listeners.snapshot((next) => {
+        set((state) => ({ snapshot: next, prevSnapshot: state.snapshot }));
+      });
+      await listeners.expanded((expanded) => set({ expanded }));
+    } else {
+      set({
+        snapshot: demoSnapshot(),
+        demo: true,
+        expanded: params.has('expanded'),
+        tab: (params.get('tab') as Tab) || 'sessions',
+        pinned: params.has('pinned'),
+      });
+    }
+    set({ ready: true });
+  },
+
+  t: (key, vars) => translate(get().prefs.lang, key, vars),
+
+  showToast: (text, kind = 'info') => {
+    const id = toastCounter++;
+    set({ toast: { id, text, kind } });
+    window.setTimeout(() => {
+      if (get().toast?.id === id) set({ toast: null });
+    }, 2800);
+  },
+
+  expand: async () => {
+    const state = get();
+    if (state.expanded) return;
+    set({ expanded: true });
+    if (!state.demo) {
+      await api.setIslandExpanded(true, state.backendPrefs.panel_height);
+    }
+  },
+
+  collapse: async (force = false) => {
+    const state = get();
+    if (!state.expanded) return;
+    if (state.pinned && !force) return;
+    set({ expanded: false });
+    if (!state.demo) {
+      await sleep(120);
+      if (!get().expanded) await api.setIslandExpanded(false);
+    }
+  },
+
+  setExpandedFromBackend: (expanded) => set({ expanded }),
+  setPinned: (pinned) => set({ pinned }),
+  setTab: (tab) => set({ tab }),
+
+  updatePrefs: (patch) => {
+    const prefs = { ...get().prefs, ...patch };
+    savePrefs(prefs);
+    set({ prefs });
+  },
+
+  commitBackendPrefs: async (prefs) => {
+    const clean: UiPrefs = {
+      top_offset: Math.max(0, Math.min(48, Math.round(prefs.top_offset))),
+      panel_height: Math.max(420, Math.min(900, Math.round(prefs.panel_height))),
+    };
+    set({ backendPrefs: clean });
+    if (get().demo) return;
+    const saved = await api.setPrefs(clean);
+    if (saved) set({ backendPrefs: saved });
+  },
+
+  decide: async (decision) => {
+    const state = get();
+    if (state.demo) {
+      if (!state.snapshot) return { status: 'offline' };
+      set({ snapshot: demoAfterDecision(state.snapshot, decision) });
+      playSound('decision');
+      return { status: 'resolved' };
+    }
+    const result = await api.decide(decision);
+    if (!result) return { status: 'offline' };
+    if (result.status === 'invalid' || result.status === 'not_found') {
+      get().showToast(get().t('toast.decisionFailed', { reason: result.reason ?? result.status }), 'error');
+    } else {
+      playSound('decision');
+    }
+    // The engine event is authoritative, but refreshing here closes any race.
+    const fresh = await api.getSnapshot();
+    if (fresh) set((s) => ({ snapshot: fresh, prevSnapshot: s.snapshot }));
+    return result;
+  },
+
+  markRead: async (sessionId) => {
+    const state = get();
+    if (state.demo) {
+      const target = state.snapshot?.sessions.find((s) => s.id === sessionId);
+      if (!state.snapshot || !target) return;
+      const terminal = ['done', 'error', 'interrupted'].includes(target.status);
+      set({ snapshot: patchDemoSession(state.snapshot, sessionId, { unread: 0, ...(terminal ? { status: 'idle' } : {}) }) });
+      return;
+    }
+    const snapshot = await api.markRead(sessionId);
+    if (snapshot) set((s) => ({ snapshot, prevSnapshot: s.snapshot }));
+  },
+
+  archiveSession: async (sessionId, archived) => {
+    const state = get();
+    if (state.demo) {
+      if (!state.snapshot) return;
+      set({ snapshot: archived ? patchDemoSession(state.snapshot, sessionId, null) : state.snapshot });
+      return;
+    }
+    const snapshot = await api.archiveSession(sessionId, archived);
+    if (snapshot) set((s) => ({ snapshot, prevSnapshot: s.snapshot }));
+  },
+
+  dismissSession: async (sessionId) => {
+    const state = get();
+    if (state.demo) {
+      if (state.snapshot) set({ snapshot: patchDemoSession(state.snapshot, sessionId, null) });
+      return;
+    }
+    const snapshot = await api.dismissSession(sessionId);
+    if (snapshot) set((s) => ({ snapshot, prevSnapshot: s.snapshot }));
+  },
+
+  jumpToSession: async (sessionId) => {
+    const state = get();
+    if (state.demo) {
+      const session = state.snapshot?.sessions.find((s) => s.id === sessionId);
+      return {
+        status:
+          session?.agent === 'dsh'
+            ? 'queued'
+            : session?.agent === 'codex'
+              ? 'opened'
+              : session?.agent === 'antigravity'
+                ? 'focused'
+                : 'unsupported',
+      };
+    }
+    const result = (await api.jumpToSession(sessionId)) ?? { status: 'offline' as const };
+    const t = get().t;
+    switch (result.status) {
+      case 'queued':
+        get().showToast(t('toast.jumpQueued'), 'success');
+        break;
+      case 'opened':
+        get().showToast(t('toast.jumpOpened'), 'success');
+        break;
+      case 'focused':
+        get().showToast(t('toast.jumpFocused'), 'success');
+        break;
+      case 'unsupported':
+      case 'not_found':
+      case 'offline':
+        get().showToast(result.status === 'unsupported' ? t('toast.jumpUnsupported') : t('toast.jumpNotFound'), 'info');
+        break;
+    }
+    if (result.status !== 'not_found' && result.status !== 'unsupported' && result.status !== 'offline') {
+      await get().markRead(sessionId);
+    }
+    return result;
+  },
+
+  toggleStartup: async (enabled) => {
+    if (get().demo) return enabled;
+    const ok = await api.setStartupEnabled(enabled);
+    return ok === true;
+  },
+
+  openDataDir: async () => {
+    if (get().demo) return;
+    await api.openDataDir();
+  },
+
+  refreshInfo: async () => {
+    if (get().demo) return;
+    const info = await api.getAppInfo();
+    if (info) set({ appInfo: info });
+  },
+}));
+
+/**
+ * Compare the previous and current snapshot to derive audio cues.
+ * Called from the React layer whenever a new snapshot arrives.
+ */
+export function deriveSounds(prev: AppSnapshot | null, next: AppSnapshot): SoundKind[] {
+  const sounds: SoundKind[] = [];
+  if (!prev) {
+    if (next.pending_total > 0) sounds.push('request');
+    return sounds;
+  }
+  const prevPending = new Set<string>();
+  for (const s of prev.sessions) for (const p of s.pending) prevPending.add(p.id);
+  let newPending = false;
+  for (const s of next.sessions) {
+    for (const p of s.pending) {
+      if (!prevPending.has(p.id)) newPending = true;
+    }
+  }
+  if (newPending) sounds.push('request');
+  const prevById = new Map(prev.sessions.map((s) => [s.id, s]));
+  let completed = false;
+  let failed = false;
+  for (const s of next.sessions) {
+    const before = prevById.get(s.id);
+    if (!before) continue;
+    if (before.status !== 'done' && s.status === 'done') completed = true;
+    if (before.status !== 'error' && s.status === 'error') failed = true;
+  }
+  if (completed) sounds.push('done');
+  if (failed) sounds.push('error');
+  return sounds;
+}

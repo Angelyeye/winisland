@@ -1,0 +1,240 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { useStore } from '../store';
+import type { Lang } from '../types';
+import { Folder, Sparkle } from './Icons';
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="set-section">
+      <h3 className="set-title">{title}</h3>
+      <div className="set-card">{children}</div>
+    </section>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="set-row">
+      <div className="set-label-wrap">
+        <span className="set-label">{label}</span>
+        {hint && <span className="set-hint">{hint}</span>}
+      </div>
+      <div className="set-control">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className={`switch ${checked ? 'on' : ''}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="switch-knob" />
+    </button>
+  );
+}
+
+export function SettingsPanel() {
+  const t = useStore((s) => s.t);
+  const prefs = useStore((s) => s.prefs);
+  const updatePrefs = useStore((s) => s.updatePrefs);
+  const backend = useStore((s) => s.backendPrefs);
+  const commitBackendPrefs = useStore((s) => s.commitBackendPrefs);
+  const info = useStore((s) => s.appInfo);
+  const demo = useStore((s) => s.demo);
+  const openDataDir = useStore((s) => s.openDataDir);
+  const toggleStartup = useStore((s) => s.toggleStartup);
+  const showToast = useStore((s) => s.showToast);
+
+  const [panelHeight, setPanelHeight] = useState(backend.panel_height);
+  const [topOffset, setTopOffset] = useState(backend.top_offset);
+  const [startup, setStartup] = useState(false);
+
+  useEffect(() => {
+    setPanelHeight(backend.panel_height);
+    setTopOffset(backend.top_offset);
+  }, [backend.panel_height, backend.top_offset]);
+
+  const commit = (next?: { panelHeight?: number; topOffset?: number }) => {
+    void commitBackendPrefs({
+      panel_height: next?.panelHeight ?? panelHeight,
+      top_offset: next?.topOffset ?? topOffset,
+    });
+  };
+
+  const setLanguage = (lang: Lang) => updatePrefs({ lang });
+
+  const onStartup = async (next: boolean) => {
+    setStartup(next);
+    const ok = await toggleStartup(next);
+    if (!ok) {
+      setStartup(!next);
+      showToast(t('toast.startupFailed'), 'error');
+    } else {
+      showToast(t(next ? 'toast.startupOn' : 'toast.startupOff'), 'success');
+    }
+  };
+
+  return (
+    <div className="settings-panel">
+      <Section title={t('settings.language')}>
+        <div className="seg">
+          <button
+            type="button"
+            className={`seg-btn ${prefs.lang === 'zh' ? 'active' : ''}`}
+            onClick={() => setLanguage('zh')}
+          >
+            简体中文
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${prefs.lang === 'en' ? 'active' : ''}`}
+            onClick={() => setLanguage('en')}
+          >
+            English
+          </button>
+        </div>
+      </Section>
+
+      <Section title={t('settings.panel')}>
+        <Row label={t('settings.hoverDelay')} hint={t('settings.hoverDelayHint')}>
+          <div className="slider-wrap">
+            <input
+              type="range"
+              min={100}
+              max={1500}
+              step={20}
+              value={prefs.hoverDelay}
+              onChange={(event) => updatePrefs({ hoverDelay: Number(event.target.value) })}
+              aria-label={t('settings.hoverDelay')}
+            />
+            <span className="slider-value">{t('settings.ms', { n: prefs.hoverDelay })}</span>
+          </div>
+        </Row>
+        <Row label={t('settings.panelHeight')}>
+          <div className="slider-wrap">
+            <input
+              type="range"
+              min={460}
+              max={820}
+              step={20}
+              value={panelHeight}
+              onChange={(event) => setPanelHeight(Number(event.target.value))}
+              onPointerUp={() => commit({ panelHeight })}
+              onKeyUp={() => commit({ panelHeight })}
+              onBlur={() => commit({ panelHeight })}
+              aria-label={t('settings.panelHeight')}
+            />
+            <span className="slider-value">{t('settings.px', { n: panelHeight })}</span>
+          </div>
+        </Row>
+        <Row label={t('settings.topOffset')}>
+          <div className="slider-wrap">
+            <input
+              type="range"
+              min={0}
+              max={28}
+              step={1}
+              value={topOffset}
+              onChange={(event) => setTopOffset(Number(event.target.value))}
+              onPointerUp={() => commit({ topOffset })}
+              onKeyUp={() => commit({ topOffset })}
+              onBlur={() => commit({ topOffset })}
+              aria-label={t('settings.topOffset')}
+            />
+            <span className="slider-value">{t('settings.px', { n: topOffset })}</span>
+          </div>
+        </Row>
+      </Section>
+
+      <Section title={t('settings.display')}>
+        <Row label={t('settings.showModel')}>
+          <Toggle
+            checked={prefs.showModel}
+            onChange={(next) => updatePrefs({ showModel: next })}
+            label={t('settings.showModel')}
+          />
+        </Row>
+        <Row label={t('settings.showSpeed')}>
+          <Toggle
+            checked={prefs.showSpeed}
+            onChange={(next) => updatePrefs({ showSpeed: next })}
+            label={t('settings.showSpeed')}
+          />
+        </Row>
+      </Section>
+
+      <Section title={t('settings.experience')}>
+        <Row label={t('settings.sound')}>
+          <Toggle
+            checked={prefs.sound}
+            onChange={(next) => updatePrefs({ sound: next })}
+            label={t('settings.sound')}
+          />
+        </Row>
+        <Row label={t('settings.reduceMotion')}>
+          <Toggle
+            checked={prefs.reduceMotion}
+            onChange={(next) => updatePrefs({ reduceMotion: next })}
+            label={t('settings.reduceMotion')}
+          />
+        </Row>
+        <Row label={t('settings.startup')}>
+          <Toggle checked={startup} onChange={(next) => void onStartup(next)} label={t('settings.startup')} />
+        </Row>
+      </Section>
+
+      <Section title={t('settings.integrations')}>
+        <div className="set-note">
+          <Sparkle size={14} />
+          <span>{t('settings.integrationsHint')}</span>
+        </div>
+      </Section>
+
+      <Section title={t('settings.about')}>
+        <Row label={t('settings.version')}>
+          <span className="set-value">
+            {info?.version ?? '0.1.0'}
+            {demo ? ' · preview' : ''}
+          </span>
+        </Row>
+        {!demo && info && (
+          <>
+            <Row label={t('settings.protocol')}>
+              <span className="set-value">v{info.protocol}</span>
+            </Row>
+            <Row label={t('settings.dataDir')}>
+              <div className="path-wrap">
+                <code className="path" title={info.data_dir}>
+                  {info.data_dir}
+                </code>
+                <button type="button" className="icon-btn" title={t('settings.openDataDir')} onClick={() => void openDataDir()}>
+                  <Folder size={15} />
+                </button>
+              </div>
+            </Row>
+            <Row label={t('settings.runtime')}>
+              <span className="set-value">
+                {info.port ? `127.0.0.1:${info.port}` : '—'}
+                {info.pipe ? ` · ${info.pipe}` : ''}
+              </span>
+            </Row>
+          </>
+        )}
+      </Section>
+    </div>
+  );
+}

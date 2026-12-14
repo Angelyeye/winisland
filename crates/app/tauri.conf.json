@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "WinIsland",
+  "version": "0.1.0",
+  "identifier": "app.winisland.desktop",
+  "build": {
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "WinIsland contributors",
+    "copyright": "Copyright (c) 2026 WinIsland contributors",
+    "category": "DeveloperTool",
+    "shortDescription": "The Windows control island for AI coding agents",
+    "longDescription": "WinIsland puts your AI coding agents on a top-edge island: live sessions, approvals, questions, plans, usage and one-click jump back. Supports Codex, Antigravity and DeepSeek Harness. Local-first and open source.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
+

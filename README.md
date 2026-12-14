@@ -1,22 +1,149 @@
-# WinIsland（暂定代号）— Windows 版 Vibe Island 项目文档
+# WinIsland
 
-> 目标：在 Windows 上 1:1 对齐 Vibe Island 的功能域与体验（不复制资产），Agent 只支持 **Codex**、**Antigravity**、**DeepSeek Harness**。
+**Windows 上的 AI 编程 Agent 控制岛** — 贴顶、轻快、不抢焦点，一眼看清所有等待处理的事。
 
-## 文档地图
+WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会话状态、审批、提问、计划审阅、用量提醒和「跳回原会话」收进屏幕顶部一枚紧贴边缘的灵动岛里：平时只占一行，悬停即展开；需要你批准或回答时自动展开，点一下就能处理，不必切窗口。
 
-- [PRD：产品需求文档](./docs/PRD.md)
-- [技术方案](./docs/TECH_DESIGN.md)
-- [分期计划](./docs/ROADMAP.md)
-- [参考项目与资料](./docs/REFERENCES.md)
+开源 · MIT · 本地优先 · 无账号 · 默认不上传任何对话内容。
 
-## 关键决策速览
+![会话面板：审批、提问、会话状态](docs/assets/preview-sessions.png)
 
-- 产品形态：屏幕顶部居中的灵动岛（贴顶固定），展开为向下延展的面板
-- 平台：Windows 10 22H2+ / Windows 11 x64，后续 ARM64
-- 技术栈：Rust 核心 + Tauri 2 / WebView2 前端（备选：Rust + egui）
-- 本地协议：命名管道（exe helper）+ 127.0.0.1 HTTP + 每次安装随机 token（JS 插件）
-- 体验基准：Vibe Island 1.0.57；可参考 Open Island（GPL-3.0，只看思路）、岛仔 Daozai（MIT，可复用并保留声明）
-- 三个 Agent：Codex（hooks + rollout + app-server）、Antigravity（统一 hooks）、DeepSeek Harness（Cordis 插件）
-- 首版周期：单人全职约 16–20 周；两人并行约 10–12 周
+## 现在能用什么
 
-> 生成日期：2026-12-14。本文档为初稿，Phase 0 验证结束后更新为 v1.0。
+> 当前版本 `0.1.0`（开发版 / early alpha）。核心链路已经跑通并有自动测试覆盖，Codex / Antigravity 的一键安装与用量接入仍在补齐。
+
+| 能力 | 状态 | 说明 |
+|---|---|---|
+| 贴顶居中灵动向（收起态） | ✅ 已实现 | 顶部居中、圆角下沿、状态摘要、Agent 色点、待处理计数 |
+| 悬停展开 / 移开收起 / 固定 | ✅ 已实现 | 收起延迟、面板高度、顶部偏移均可在设置中调整 |
+| 不抢焦点 / 置顶 / 不占任务栏 | ✅ 已实现 | `WS_EX_NOACTIVATE` + `WS_EX_TOOLWINDOW` + 置顶；输入答案时临时接管焦点，失焦即恢复 |
+| 会话卡片（8 种状态） | ✅ 已实现 | 空闲 / 工作中 / 等待批准 / 等待回答 / 等待计划审阅 / 完成 / 出错 / 已中断 |
+| 岛内审批（允许一次 / 始终允许 / 拒绝 / 交回客户端） | ✅ 已实现 | 命令折叠、原因、风险提示、拒绝理由反馈；重复投递幂等、断连即清除幽灵卡、重启恢复待处理 |
+| 岛内提问（单选 / 多选 / 自填 / 多题向导） | ✅ 已实现 | 答案原样回写；支持延后提问 |
+| 计划审阅（Markdown + 反馈） | ✅ 已实现 | 审批 / 拒绝 / 附反馈 / 交回客户端 |
+| 完成摘要（安全 Markdown） | ✅ 已实现 | 长回复折叠展开；未读标记 |
+| 用量面板与阈值提醒状态机 | ✅ 核心与 UI 已实现 | 默认 80%、最多 6 档、100% 必报、重置提醒、每周期一次、重启不重放、锁屏/暂停延后（真实用量采集器接入中） |
+| 设置（中/英、面板、显示、提示音、减弱动效、开机自启、数据目录） | ✅ 已实现 | 中英双语、跟随系统字体的深色玻璃主题 |
+| 托盘 / 单实例 / 日志 / 开机自启 | ✅ 已实现 | 左键托盘切换展开，右键菜单可开数据目录或退出 |
+| DSH 插件（事件 + 审批 + 提问 + 延后提问 + 跳回） | ✅ 已实现，58 项自动测试 | `packages/dsh-plugin`；真实 DSH profile 安装验证待做 |
+| Codex hooks（状态 + 原生审批往返） | ✅ 已实现，9 项 helper 测试 | 按 Codex Hooks 官方输出契约返回 allow/deny；安装器待做 |
+| Antigravity hooks（状态 + 只读提问提示） | ✅ 事件映射已实现 | Antigravity hooks 不支持回写决策，审批/回答保留在原生端，UI 如实呈现 |
+| 自动发现 / 用量采集（Codex rollout、Antigravity 配额、DSH 账本） | 🚧 进行中 | 协议、存储、告警与界面已就绪 |
+| 精确跳转（Codex 深链 / DSH 页面定向 / 终端 tab / VS Code 扩展） | 🚧 部分 | Codex 深链、DSH 导航队列、Antigravity 窗口激活已实现；终端/IDE 桥与 VS Code 扩展进行中 |
+| Windows 通知 Toast、全屏自动隐藏、WSL、SSH Remote、Bark、扩展系统 | 🚧 路线图 | 见 [ROADMAP.md](./docs/ROADMAP.md) |
+
+<p>
+  <img src="docs/assets/preview-pill.png" width="392" alt="收起态灵动岛" />
+</p>
+
+<p>
+  <img src="docs/assets/preview-usage.png" width="360" alt="用量面板" />
+  <img src="docs/assets/preview-settings.png" width="360" alt="设置面板" />
+</p>
+
+> 截图来自 UI 的演示数据预览（`web/` 的 `Preview` 模式），用于展示组件与布局。
+
+## 架构一览
+
+```
+┌──────────────────────────── WinIsland（Tauri 2 + WebView2）───────────────────────────┐
+│  React + TypeScript 界面：灵动岛 / 会话卡片 / 审批 / 提问 / Plan / 用量 / 设置         │
+└───────────────▲───────────────────────── Tauri commands + events ────────────────────┘
+                │
+┌───────────────┴──────────────────── winisland-core（Rust）───────────────────────────┐
+│ 协议 v1 · 单一 SessionState reducer · SQLite 持久化 · 用量告警状态机 · Engine        │
+│ 本地服务：127.0.0.1 HTTP（64-hex token） + 每用户命名管道（4 字节长度帧）             │
+└──────▲──────────────────────────────▲─────────────────────────────────▲──────────────┘
+       │ stdin JSON → pipe → stdout 决策 │ HTTP（connection.json）           │ 事件 / 决策
+┌──────┴──────────────┐        ┌──────┴──────────────────┐       ┌──────┴───────────────┐
+│ winisland-hook.exe  │        │ @winisland/dsh-plugin   │       │ 未来：IDE 扩展 / 终端桥 │
+│ Codex / Antigravity │        │ DSH Cordis host+client  │       │ VS Code 扩展（规划）     │
+└─────────────────────┘        └─────────────────────────┘       └──────────────────────┘
+```
+
+- **单一状态机**：所有 Agent 事件归一化为同一 `Event` 信封，由 `SessionState::apply` 纯函数归约；超时、过期、清理由 `tick` 驱动，全部可单测、无 sleep。
+- **审批不丢不重**：`request_id` 幂等；已决记录持久化，helper 重连后可直接拿到原来的决定；helper 断开时立即清理待处理卡，不留幽灵请求。
+- **本地且最小暴露**：HTTP 只绑 `127.0.0.1`，随机端口 + 每次启动随机 64-hex token；跨源仅放行回环 / Tauri 来源；请求体 128 KiB 上限；管道帧 256 KiB 上限。
+- **Fail-open**：WinIsland 没开、崩溃或超时，Agent 照常运行（Codex 不输出任何决定 → 回原生提示；Antigravity 输出合法的经传 JSON）。
+
+## 仓库结构
+
+```
+crates/
+  core/       协议、reducer、SQLite、用量告警、engine、HTTP/命名管道服务（Rust，~90 项单测）
+  helper/     winisland-hook.exe：Codex / Antigravity hooks 桥（无控制台窗口，fail-open）
+  app/        Tauri 2 桌面壳：灵动岛窗口、托盘、单实例、命令、日志
+web/          React 19 + TypeScript + Vite + Zustand 界面（中 / 英）
+packages/
+  dsh-plugin/ DeepSeek Harness Cordis 插件（host + relay + web client + 安装生成器，58 项测试）
+  vscode-ext/ （规划中）终端跳转扩展
+docs/         PRD、技术方案、分期计划、参考与许可边界
+scripts/      gen_icons.py（原创图标生成）及后续构建脚本
+```
+
+上游协议与开发细节见 [docs/TECH_DESIGN.md](./docs/TECH_DESIGN.md)；需求见 [docs/PRD.md](./docs/PRD.md)；路线见 [docs/ROADMAP.md](./docs/ROADMAP.md)；参考项目与使用边界见 [docs/REFERENCES.md](./docs/REFERENCES.md)。
+
+## 从源码构建
+
+**前置条件**：Windows 10 22H2+ / Windows 11 x64；Rust（stable，MSVC 工具链）；Node.js 20+；WebView2 Runtime（Win11 自带）；Visual Studio Build Tools（C++）。
+
+```powershell
+# 1) 前端
+cd web
+npm install
+npm run build
+
+# 2) Rust：主程序 + hook helper
+cd ..
+cargo build --release -p winisland -p winisland-hook
+# 产物：target/release/winisland.exe、target/release/winisland-hook.exe
+```
+
+开发调试：
+
+```powershell
+# 终端 A：前端热更新
+cd web; npm run dev
+
+# 终端 B：Tauri 开发壳（先构建一次 web/dist，或把 tauri.conf.json 的 frontendDist 指向 devUrl）
+cargo run -p winisland
+```
+
+运行测试：
+
+```powershell
+cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / helper
+cd packages/dsh-plugin; node --test
+```
+
+> 说明：`crates/core` 的 SQLite 使用 bundled 静态编译；在很长的含空格工作区路径下若 MSVC 报 D8050，请保留根 `Cargo.toml` 中 `libsqlite3-sys` 的 `debug = false` 覆盖（仓库已内置）。
+
+### 数据位置
+
+- 默认数据目录：`%LOCALAPPDATA%\WinIsland\`
+  - `state.db`：会话、已决请求、用量快照、告警状态、设置
+  - `connection.json`：本地服务端口与 token（仅当前用户可读，插件使用）
+  - `prefs.json`、`logs/`、`webview/`（WebView2 数据）
+- 调试时可设 `WINISLAND_DATA_DIR=<目录>` 隔离数据。
+
+## 接入 Agent
+
+- **DeepSeek Harness**：见 [packages/dsh-plugin/README.md](./packages/dsh-plugin/README.md)。核心步骤：
+  ```powershell
+  cd packages/dsh-plugin
+  node prepare.mjs --dest "C:/WinIsland/dsh-plugin"
+  dsh plugin --profile web add "link:C:/WinIsland/dsh-plugin"
+  # 重启对应 DSH profile
+  ```
+  插件包会读取 `%LOCALAPPDATA%\WinIsland\connection.json`，无需手工填 token。审批、普通提问与延后提问可在岛内处理；范围授权、计划审阅与带 `intent` 的问题留在 DSH 原生端；跳回需要 DSH 页面打开。
+- **Codex**：`winisland-hook.exe` 已支持 Codex hooks 的全部事件映射与审批往返。Hook 安装/一键写入 `~/.codex/hooks.json` 的安装器正在开发；可先按 [docs/TECH_DESIGN.md](./docs/TECH_DESIGN.md) §8.1 的手工方式登记 hooks 并在 Codex `/hooks` 中信任。
+- **Antigravity**：事件映射（SessionStart / PreInvocation / PreToolUse / PostToolUse / Stop）已实现；Antigravity hooks 不能回写决策，审批与回答继续在 Antigravity 原生界面完成。安装器同 Codex，随「集成」面板一起补齐。
+
+## 许可与归属
+
+- WinIsland 自身代码与原创视觉资产：**MIT**（见 [LICENSE](./LICENSE)）。
+- 产品行为基准：Vibe Island（闭源，仅作功能/体验对标；不逆向、不复制代码、不使用其品牌与资产）。
+- 参考思路：Open Island（GPL-3.0，只借鉴架构与交互思路，不复制代码）。
+- 复用与借鉴：岛仔 Daozai（MIT）；DeepSeek Harness 插件的 Cordis 接入结构与协议研究参考了其 MIT 集成（已在 [packages/dsh-plugin/README.md](./packages/dsh-plugin/README.md) 中保留版权与许可声明）。DeepSeek Harness 自身为独立项目，WinIsland 与各 Agent 厂商无关联。
+
+> WinIsland 为暂定代号；对外品牌与图标均为原创设计。

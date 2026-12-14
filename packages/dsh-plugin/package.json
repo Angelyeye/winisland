@@ -1,0 +1,41 @@
+{
+  "name": "@winisland/dsh-plugin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WinIsland integration for DeepSeek Harness: session cards, approvals, questions, deferred answers and session navigation.",
+  "type": "module",
+  "main": "index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./client": "./client.js",
+    "./prepare": "./prepare.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "transport.mjs",
+    "relay.mjs",
+    "client.js",
+    "prepare.mjs",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}
