@@ -1,4 +1,4 @@
-﻿# WinIsland 用户指南
+# WinIsland 用户指南
 
 WinIsland 是 Windows 上的 AI 编程 Agent 控制岛：贴靠屏幕顶部、平时只占一行，
 悬停展开为面板。它把 **Codex**、**Antigravity**、**DeepSeek Harness** 的会话、
@@ -13,7 +13,7 @@ WinIsland 是 Windows 上的 AI 编程 Agent 控制岛：贴靠屏幕顶部、�
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland-0.1.0-x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
+| `WinIsland_0.1.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
 | `WinIsland-0.1.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
 
 便携包内必须让 `winisland.exe` 与 `winisland-hook.exe` 保持在同一目录

@@ -1,4 +1,4 @@
-﻿# WinIsland
+# WinIsland
 
 **Windows 上的 AI 编程 Agent 控制岛** — 贴顶、轻快、不抢焦点，一眼看清所有等待处理的事。
 
@@ -38,8 +38,9 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 </p>
 
 <p>
-  <img src="docs/assets/preview-usage.png" width="360" alt="用量面板" />
-  <img src="docs/assets/preview-settings.png" width="360" alt="设置面板" />
+  <img src="docs/assets/preview-usage.png" width="340" alt="用量面板" />
+  <img src="docs/assets/preview-settings.png" width="320" alt="设置面板" />
+  <img src="docs/assets/preview-integrations.png" width="300" alt="Agent 集成管理" />
 </p>
 
 > 截图来自 UI 的演示数据预览（`web/` 的 `Preview` 模式），用于展示组件与布局。
@@ -50,7 +51,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland-0.1.0-x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
+| `WinIsland_0.1.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
 | `WinIsland-0.1.0-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
 
 系统要求：Windows 10 22H2+ / Windows 11 x64，WebView2 Runtime（Win11 内置）。
@@ -83,7 +84,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ```
 crates/
-  core/       协议、reducer、SQLite、用量告警、engine、HTTP/命名管道服务（Rust，~90 项单测）
+  core/       协议、reducer、SQLite、用量告警、engine、适配器、HTTP/命名管道服务（Rust，116 项单测）
   helper/     winisland-hook.exe：Codex / Antigravity hooks 桥（无控制台窗口，fail-open）
   app/        Tauri 2 桌面壳：灵动岛窗口、托盘、单实例、命令、日志
 web/          React 19 + TypeScript + Vite + Zustand 界面（中 / 英）
@@ -115,7 +116,7 @@ cargo build --release -p winisland -p winisland-hook
 
 # 或者一步到位：构建 helper sidecar + Tauri 壳 → NSIS 安装包 + 便携 zip
 pwsh scripts/prepare-release.ps1
-# 产物在 artifacts/：WinIsland-0.1.0-x64-setup.exe、WinIsland-0.1.0-windows-x64-portable.zip
+# 产物在 artifacts/：WinIsland_0.1.0_x64-setup.exe、WinIsland-0.1.0-windows-x64-portable.zip
 ```
 
 开发调试：
@@ -131,7 +132,7 @@ cargo run -p winisland
 运行测试：
 
 ```powershell
-cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / helper
+cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（130 项）
 cd packages/dsh-plugin; node --test
 # 一次跑完前端构建 + Rust + 插件：pwsh scripts/check.ps1
 ```
