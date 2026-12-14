@@ -1,4 +1,4 @@
-﻿# Contributing to WinIsland
+# Contributing to WinIsland
 
 感谢你愿意改进 WinIsland！这是一个面向 Windows 的开源项目，欢迎 issue、
 设计建议、Agent 协议样本与 pull request。
@@ -18,6 +18,9 @@
 cd web; npm ci; npm run build; cd ..
 
 # Rust 全部测试（core / helper / app integrations）
+cargo build -p winisland-hook
+New-Item -ItemType Directory -Force crates/app/binaries | Out-Null
+Copy-Item target/debug/winisland-hook.exe crates/app/binaries/winisland-hook-x86_64-pc-windows-msvc.exe -Force
 cargo test --workspace --all-targets
 
 # DSH 插件测试
@@ -76,4 +79,3 @@ helper 用 `WINISLAND_HELPER=<路径>` 覆盖。
 请附上：WinIsland 版本、Windows 版本、相关 Agent 与版本、复现步骤、期望与
 实际结果；诊断信息可取自 `%LOCALAPPDATA%\WinIslandData\logs\`（发送前请自行
 检查是否包含敏感路径）。安全问题请遵循 [SECURITY.md](./SECURITY.md)。
-

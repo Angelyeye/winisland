@@ -11,6 +11,10 @@ try {
 } finally { Pop-Location }
 
 Write-Host '== rust: workspace tests ==' -ForegroundColor Cyan
+cargo build -p winisland-hook
+New-Item -ItemType Directory -Force (Join-Path $root 'crates/app/binaries') | Out-Null
+Copy-Item (Join-Path $root 'target/debug/winisland-hook.exe') `
+  (Join-Path $root 'crates/app/binaries/winisland-hook-x86_64-pc-windows-msvc.exe') -Force
 cargo test --workspace --all-targets
 
 Write-Host '== dsh plugin: node --test ==' -ForegroundColor Cyan

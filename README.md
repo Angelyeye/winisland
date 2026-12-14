@@ -1,5 +1,9 @@
 # WinIsland
 
+[![CI](https://github.com/Angelyeye/winisland/actions/workflows/ci.yml/badge.svg)](https://github.com/Angelyeye/winisland/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6d8bff.svg)](./LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/Angelyeye/winisland?include_prereleases)](https://github.com/Angelyeye/winisland/releases)
+
 **Windows 上的 AI 编程 Agent 控制岛** — 贴顶、轻快、不抢焦点，一眼看清所有等待处理的事。
 
 WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会话状态、审批、提问、计划审阅、用量提醒和「跳回原会话」收进屏幕顶部一枚紧贴边缘的灵动岛里：平时只占一行，悬停即展开；需要你批准或回答时自动展开，点一下就能处理，不必切窗口。
@@ -142,6 +146,9 @@ cd packages/dsh-plugin; node --test
 cd ../vscode-ext; node --test   # VS Code 跳转扩展（60 项）
 # 一次跑完前端构建 + Rust + 插件：pwsh scripts/check.ps1
 ```
+
+> 首次在全新克隆里直接 `cargo test` 前，需要为 Tauri 的 `externalBin` 准备 helper sidecar（`scripts/check.ps1` 会自动完成）：
+> `cargo build -p winisland-hook; New-Item -ItemType Directory -Force crates/app/binaries | Out-Null; Copy-Item target/debug/winisland-hook.exe crates/app/binaries/winisland-hook-x86_64-pc-windows-msvc.exe -Force`
 
 > 说明：`crates/core` 的 SQLite 使用 bundled 静态编译；在很长的含空格工作区路径下若 MSVC 报 D8050，请保留根 `Cargo.toml` 中 `libsqlite3-sys` 的 `debug = false` 覆盖（仓库已内置）。
 

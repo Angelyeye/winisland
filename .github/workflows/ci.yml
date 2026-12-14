@@ -38,6 +38,13 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
+      - name: Stage helper sidecar for Tauri externalBin
+        shell: pwsh
+        run: |
+          cargo build -p winisland-hook
+          New-Item -ItemType Directory -Force crates/app/binaries | Out-Null
+          Copy-Item target/debug/winisland-hook.exe crates/app/binaries/winisland-hook-x86_64-pc-windows-msvc.exe -Force
+
       - name: Rust tests (core, helper, app)
         run: cargo test --workspace --all-targets
 
