@@ -10,6 +10,7 @@ import type {
   JumpResult,
   Session,
   UpdateInfo,
+  UpdateProgress,
   UiPrefs,
 } from './types';
 
@@ -50,6 +51,8 @@ export const api = {
   openDataDir: () => call<boolean>('open_data_dir'),
   openExternal: (url: string) => call<boolean>('open_external', { url }),
   checkForUpdate: () => call<UpdateInfo | null>('check_for_update'),
+  downloadUpdate: (version: string) => call<string | null>('download_update', { version }),
+  installUpdate: (path: string) => call<boolean>('install_update', { path }),
   setStartupEnabled: (enabled: boolean) => call<boolean>('set_startup_enabled', { enabled }),
   getStartupEnabled: () => call<boolean>('get_startup_enabled'),
   getIntegrations: () => call<IntegrationStatus[]>('get_integrations'),
@@ -62,6 +65,7 @@ export const EVENTS = {
   expanded: 'winisland://expanded',
   quiet: 'winisland://quiet',
   switcher: 'winisland://switcher',
+  updateProgress: 'winisland://update-progress',
 } as const;
 
 export const listeners = {
@@ -69,4 +73,5 @@ export const listeners = {
   expanded: (handler: (expanded: boolean) => void) => on<boolean>(EVENTS.expanded, handler),
   quiet: (handler: (quiet: boolean) => void) => on<boolean>(EVENTS.quiet, handler),
   switcher: (handler: () => void) => on<boolean>(EVENTS.switcher, handler),
+  updateProgress: (handler: (progress: UpdateProgress) => void) => on<UpdateProgress>(EVENTS.updateProgress, handler),
 };

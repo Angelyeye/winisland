@@ -166,8 +166,16 @@ export interface UpdateInfo {
   latest: string;
   update_available: boolean;
   url: string;
+  download_url?: string | null;
   published_at?: string | null;
   notes?: string | null;
+}
+
+export interface UpdateProgress {
+  downloaded: number;
+  total?: number | null;
+  percent?: number | null;
+  done: boolean;
 }
 
 export interface UiPrefs {

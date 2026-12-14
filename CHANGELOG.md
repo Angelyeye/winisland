@@ -3,6 +3,39 @@
 All notable changes to WinIsland are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.0] — 2026-12-15
+
+### Added — one-click update download & launch installer
+
+- **Download update** button in Settings → About when a newer release is
+  available: streams the official GitHub Release asset
+  `WinIsland_<version>_x64-setup.exe` (version strictly `digits/dots`,
+  max 24 chars; URL built only from the project's release download prefix)
+  into `<data_dir>/updates/` with 64 KiB chunks and throttled
+  `winisland://update-progress` events (`downloaded`, `total`, `percent`,
+  `done`) that drive a live **下载中 N%…** label.
+- **Safety checks**: HTTPS via native-tls/SChannel; Content-Length and
+  final-size checks; hard 128 MiB cap when length is unknown; at least 1 MB;
+  file must start with the PE `MZ` header; writes to a `.part` file then
+  renames. `install_update` only accepts a `WinIsland_*_x64-setup.exe`
+  directly inside `<data_dir>/updates/`, re-checks `MZ`, then launches the
+  NSIS installer and exits WinIsland (~400 ms later). No silent/unattended
+  install; the user clicks **启动安装程序** and the normal setup wizard runs.
+- **UI states**: checking → up to date / update available (white primary
+  "Download vX" + Releases link) → downloading percentage → downloaded
+  ("installer is ready") with **Run installer**; demo mode simulates progress
+  and shows a "Demo mode" toast instead of launching anything.
+
+### Verified
+
+- URL/version validation unit test; live ignored probe downloaded the real
+  v0.6.0 installer from GitHub (3,757,530 bytes, valid `MZ`, 5.78 s).
+- Browser DOM interaction via Edge CDP confirmed all demo states:
+  check → `发现 v0.6.1 · 查看发布` → `下载更新 v0.6.1` → `下载中 34%…` →
+  `下载完成，安装程序将启动` + `启动安装程序` → demo-mode toast.
+- Still open: Authenticode signing (SmartScreen may warn for the downloaded
+  installer) and unattended/silent install.
+
 ## [0.6.0] — 2026-12-15
 
 ### Added — first-run onboarding in the empty state

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, isTauri } from '../api';
+import { api, isTauri, listeners } from '../api';
 import { useStore } from '../store';
 import type { AgentSource, IntegrationStatus, Lang, UpdateInfo } from '../types';
 import { AgentBadge } from './Bits';
@@ -81,8 +81,10 @@ export function SettingsPanel() {
   const [startup, setStartup] = useState(false);
   const [ruleInput, setRuleInput] = useState('');
   const [updateState, setUpdateState] = useState<{
-    phase: 'idle' | 'checking' | 'done' | 'error';
+    phase: 'idle' | 'checking' | 'done' | 'error' | 'downloading' | 'ready' | 'installing';
     info?: UpdateInfo;
+    progress?: number | null;
+    path?: string;
   }>({ phase: 'idle' });
 
   useEffect(() => {
@@ -135,14 +137,16 @@ export function SettingsPanel() {
   const checkUpdate = async () => {
     setUpdateState({ phase: 'checking' });
     if (demo) {
-      const version = info?.version ?? 'preview';
+      const version = info?.version ?? '0.7.0';
+      const next = version === '0.7.1' ? version : '0.7.1';
       setUpdateState({
         phase: 'done',
         info: {
           current: version,
-          latest: version,
-          update_available: false,
-          url: 'https://github.com/Angelyeye/winisland/releases',
+          latest: next,
+          update_available: true,
+          url: `https://github.com/Angelyeye/winisland/releases/tag/v${next}`,
+          download_url: `https://github.com/Angelyeye/winisland/releases/download/v${next}/WinIsland_${next}_x64-setup.exe`,
         },
       });
       return;
@@ -153,6 +157,67 @@ export function SettingsPanel() {
     } else {
       setUpdateState({ phase: 'error' });
     }
+  };
+
+  useEffect(() => {
+    if (updateState.phase !== 'downloading') return;
+    let alive = true;
+    let unlisten: (() => void) | undefined;
+    void listeners
+      .updateProgress((progress) => {
+        if (!alive) return;
+        setUpdateState((state) =>
+          state.phase === 'downloading' ? { ...state, progress: progress.percent ?? null } : state,
+        );
+      })
+      .then((fn) => {
+        if (alive) unlisten = fn;
+        else fn();
+      });
+    return () => {
+      alive = false;
+      unlisten?.();
+    };
+  }, [updateState.phase]);
+
+  const startDownload = async () => {
+    const info = updateState.info;
+    if (!info?.download_url) return;
+    if (demo) {
+      showToast(t('settings.updateDemoToast'), 'success');
+      setUpdateState({ phase: 'downloading', info, progress: 0 });
+      let percent = 0;
+      const timer = window.setInterval(() => {
+        percent += 17;
+        if (percent >= 100) {
+          window.clearInterval(timer);
+          setUpdateState((state) => ({ ...state, phase: 'ready', progress: 100 }));
+        } else {
+          setUpdateState((state) => (state.phase === 'downloading' ? { ...state, progress: percent } : state));
+        }
+      }, 170);
+      return;
+    }
+    setUpdateState({ phase: 'downloading', info, progress: 0 });
+    const path = await api.downloadUpdate(info.latest);
+    if (path) {
+      setUpdateState({ phase: 'ready', info, path, progress: 100 });
+    } else {
+      setUpdateState({ phase: 'error', info });
+    }
+  };
+
+  const runInstaller = async () => {
+    const info = updateState.info;
+    const path = updateState.path;
+    if (!info || !path) return;
+    if (demo) {
+      showToast(t('settings.updateDemoToast'), 'success');
+      return;
+    }
+    setUpdateState({ phase: 'installing', info, path, progress: 100 });
+    const ok = await api.installUpdate(path);
+    if (!ok) setUpdateState({ phase: 'ready', info, path, progress: 100 });
   };
 
   const onStartup = async (next: boolean) => {
@@ -388,37 +453,68 @@ export function SettingsPanel() {
       <Section title={t('settings.about')}>
         <Row label={t('settings.version')}>
           <span className="set-value">
-            {info?.version ?? '0.6.0'}
+            {info?.version ?? '0.7.0'}
             {demo ? ' · preview' : ''}
           </span>
         </Row>
         <Row label={t('settings.update')} hint={t('settings.updateHint')}>
           <div className="update-check">
-            {updateState.phase === 'done' && updateState.info &&
-              (updateState.info.update_available ? (
+            {updateState.phase === 'checking' && (
+              <span className="set-value">{t('settings.checkingUpdate')}</span>
+            )}
+            {updateState.phase === 'done' && updateState.info && !updateState.info.update_available && (
+              <span className="set-value update-ok">
+                {t('settings.upToDate', { v: updateState.info.current })}
+              </span>
+            )}
+            {updateState.phase === 'done' && updateState.info && updateState.info.update_available && (
+              <>
+                <span className="set-value update-ok">
+                  {t('settings.updateAvailable', { v: updateState.info.latest })}
+                </span>
+                {updateState.info.download_url && (
+                  <button type="button" className="btn tiny primary" onClick={() => void startDownload()}>
+                    {t('settings.downloadUpdate', { v: updateState.info.latest })}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="btn tiny primary"
+                  className="btn tiny ghost"
                   onClick={() => openLink(updateState.info!.url)}
                 >
-                  {t('settings.updateAvailable', { v: updateState.info.latest })}
+                  {t('settings.linkReleases')}
                 </button>
-              ) : (
-                <span className="set-value update-ok">
-                  {t('settings.upToDate', { v: updateState.info.current })}
-                </span>
-              ))}
+              </>
+            )}
             {updateState.phase === 'error' && (
               <span className="set-value update-error">{t('settings.updateFailed')}</span>
             )}
-            <button
-              type="button"
-              className="btn tiny"
-              onClick={() => void checkUpdate()}
-              disabled={updateState.phase === 'checking'}
-            >
-              {updateState.phase === 'checking' ? t('settings.checkingUpdate') : t('settings.checkUpdate')}
-            </button>
+            {updateState.phase === 'downloading' && (
+              <>
+                <span className="set-value update-ok">
+                  {t('settings.downloading', { p: Math.round(updateState.progress ?? 0) })}
+                </span>
+                <button type="button" className="btn tiny" disabled>
+                  {t('settings.downloading', { p: Math.round(updateState.progress ?? 0) })}
+                </button>
+              </>
+            )}
+            {updateState.phase === 'ready' && updateState.info && (
+              <>
+                <span className="set-value update-ok">{t('settings.downloadReady')}</span>
+                <button type="button" className="btn tiny primary" onClick={() => void runInstaller()}>
+                  {t('settings.installNow')}
+                </button>
+              </>
+            )}
+            {updateState.phase === 'installing' && (
+              <span className="set-value update-ok">{t('settings.updateStarting')}</span>
+            )}
+            {(updateState.phase === 'idle' || updateState.phase === 'error') && (
+              <button type="button" className="btn tiny" onClick={() => void checkUpdate()}>
+                {t('settings.checkUpdate')}
+              </button>
+            )}
           </div>
         </Row>
         <Row label={t('settings.links')}>

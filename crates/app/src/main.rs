@@ -30,6 +30,7 @@ const EVENT_SNAPSHOT: &str = "winisland://snapshot";
 const EVENT_EXPANDED: &str = "winisland://expanded";
 const EVENT_QUIET: &str = "winisland://quiet";
 const EVENT_SWITCHER: &str = "winisland://switcher";
+const EVENT_UPDATE_PROGRESS: &str = "winisland://update-progress";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -346,8 +347,33 @@ struct UpdateInfo {
     latest: String,
     update_available: bool,
     url: String,
+    download_url: Option<String>,
     published_at: Option<String>,
     notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct UpdateProgress {
+    downloaded: u64,
+    total: Option<u64>,
+    percent: Option<f64>,
+    done: bool,
+}
+
+fn update_installer_url(version: &str) -> Result<String, String> {
+    let version = version.trim();
+    if version.is_empty()
+        || version.len() > 24
+        || !version.chars().all(|c| c.is_ascii_digit() || c == '.')
+        || version.starts_with('.')
+        || version.ends_with('.')
+        || version.contains("..")
+    {
+        return Err("invalid update version".to_string());
+    }
+    Ok(format!(
+        "https://github.com/Angelyeye/winisland/releases/download/v{version}/WinIsland_{version}_x64-setup.exe"
+    ))
 }
 
 fn parse_version_tuple(text: &str) -> Option<(u64, u64, u64)> {
@@ -401,7 +427,8 @@ fn check_for_update_blocking() -> Result<UpdateInfo, String> {
     }
     let current = env!("CARGO_PKG_VERSION").to_string();
     let update_available = version_is_newer(&latest, &current);
-    Ok(UpdateInfo { current, latest, update_available, url, published_at: None, notes: None })
+    let download_url = if update_available { update_installer_url(&latest).ok() } else { None };
+    Ok(UpdateInfo { current, latest, update_available, url, download_url, published_at: None, notes: None })
 }
 
 #[tauri::command]
@@ -409,6 +436,150 @@ async fn check_for_update() -> Result<UpdateInfo, String> {
     tokio::task::spawn_blocking(check_for_update_blocking)
         .await
         .map_err(|_| "update check task failed".to_string())?
+}
+
+/// Download the official Windows installer for `version` into
+/// `<data_dir>/updates/`, streaming progress through `on_progress`.
+fn download_installer_file(
+    version: &str,
+    dest_dir: &std::path::Path,
+    mut on_progress: impl FnMut(u64, Option<u64>, bool),
+) -> Result<(PathBuf, u64), String> {
+    let url = update_installer_url(version)?;
+    let tls = native_tls::TlsConnector::builder()
+        .build()
+        .map_err(|_| "could not initialise TLS".to_string())?;
+    let agent = ureq::AgentBuilder::new()
+        .tls_connector(std::sync::Arc::new(tls))
+        .timeout_connect(Duration::from_secs(8))
+        .timeout_read(Duration::from_secs(30))
+        .build();
+    let response = agent
+        .get(&url)
+        .set("User-Agent", concat!("WinIsland/", env!("CARGO_PKG_VERSION")))
+        .call()
+        .map_err(|err| match err {
+            ureq::Error::Status(code, _) => format!("download returned HTTP {code}"),
+            ureq::Error::Transport(err) => format!("network request failed: {err}"),
+        })?;
+    let total = response
+        .header("Content-Length")
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .filter(|value| *value > 0);
+    std::fs::create_dir_all(dest_dir).map_err(|_| "could not create updates folder".to_string())?;
+    let path = dest_dir.join(format!("WinIsland_{version}_x64-setup.exe"));
+    let partial = dest_dir.join(format!("WinIsland_{version}_x64-setup.exe.part"));
+    let mut file = std::fs::File::create(&partial).map_err(|_| "could not create update file".to_string())?;
+    let mut reader = response.into_reader();
+    let mut buffer = vec![0u8; 64 * 1024];
+    let mut downloaded: u64 = 0;
+    let mut header = Vec::with_capacity(2);
+    loop {
+        let read = std::io::Read::read(&mut reader, &mut buffer).map_err(|_| "download interrupted".to_string())?;
+        if read == 0 {
+            break;
+        }
+        if header.len() < 2 {
+            for byte in &buffer[..read] {
+                if header.len() >= 2 {
+                    break;
+                }
+                header.push(*byte);
+            }
+        }
+        std::io::Write::write_all(&mut file, &buffer[..read]).map_err(|_| "could not write update file".to_string())?;
+        downloaded += read as u64;
+        if let Some(limit) = total {
+            if downloaded > limit + 1024 {
+                let _ = std::fs::remove_file(&partial);
+                return Err("download exceeded announced size".to_string());
+            }
+        } else if downloaded > 128 * 1024 * 1024 {
+            let _ = std::fs::remove_file(&partial);
+            return Err("update file is unexpectedly large".to_string());
+        }
+        on_progress(downloaded, total, false);
+    }
+    let _ = std::io::Write::flush(&mut file);
+    drop(file);
+    if downloaded < 1_000_000 || header.as_slice() != b"MZ" {
+        let _ = std::fs::remove_file(&partial);
+        return Err("downloaded file is not a Windows installer".to_string());
+    }
+    if let Some(limit) = total {
+        if downloaded != limit {
+            let _ = std::fs::remove_file(&partial);
+            return Err("download was incomplete".to_string());
+        }
+    }
+    std::fs::rename(&partial, &path).map_err(|_| "could not finalize update file".to_string())?;
+    on_progress(downloaded, total.or(Some(downloaded)), true);
+    Ok((path, downloaded))
+}
+
+#[tauri::command]
+async fn download_update(app: AppHandle, version: String) -> Result<String, String> {
+    let Some(state) = app.try_state::<AppState>() else {
+        return Err("app state unavailable".to_string());
+    };
+    let data_dir = state.data_dir.clone();
+    let version_for_task = version.clone();
+    let app_for_task = app.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let dest = data_dir.join("updates");
+        let mut last_emit = std::time::Instant::now();
+        download_installer_file(&version_for_task, &dest, |downloaded, total, done| {
+            // Throttle progress events to ~10 per second (always emit the final one).
+            if !done && last_emit.elapsed() < Duration::from_millis(90) {
+                return;
+            }
+            last_emit = std::time::Instant::now();
+            let percent = total.map(|total| (downloaded as f64 / total as f64 * 100.0).min(100.0));
+            let _ = app_for_task.emit(
+                EVENT_UPDATE_PROGRESS,
+                UpdateProgress { downloaded, total, percent, done },
+            );
+        })
+    })
+    .await
+    .map_err(|_| "download task failed".to_string())??;
+    Ok(result.0.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn install_update(app: AppHandle, path: String) -> Result<bool, String> {
+    let Some(state) = app.try_state::<AppState>() else {
+        return Err("app state unavailable".to_string());
+    };
+    let updates_dir = state.data_dir.join("updates");
+    let candidate = PathBuf::from(&path);
+    let parent_ok = candidate.parent().map(|parent| parent == updates_dir.as_path()).unwrap_or(false);
+    let name_ok = candidate
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| name.starts_with("WinIsland_") && name.ends_with("_x64-setup.exe"))
+        .unwrap_or(false);
+    if !parent_ok || !name_ok {
+        return Err("refusing to run an update outside the updates folder".to_string());
+    }
+    let mut header = [0u8; 2];
+    use std::io::Read as _;
+    std::fs::File::open(&candidate)
+        .and_then(|mut file| file.read_exact(&mut header))
+        .map_err(|_| "update file is missing or unreadable".to_string())?;
+    if &header != b"MZ" {
+        return Err("update file is not a Windows executable".to_string());
+    }
+    std::process::Command::new(&candidate)
+        .spawn()
+        .map_err(|err| format!("could not start installer: {err}"))?;
+    tracing::info!("update installer launched; exiting WinIsland");
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(400));
+        handle.exit(0);
+    });
+    Ok(true)
 }
 
 #[tauri::command]
@@ -804,6 +975,8 @@ fn main() {
             open_data_dir,
             open_external,
             check_for_update,
+            download_update,
+            install_update,
             set_startup_enabled,
             get_startup_enabled,
             get_archived_sessions,
@@ -1125,6 +1298,34 @@ mod tests {
             "live update check: current={} latest={} available={}",
             info.current, info.latest, info.update_available
         );
+    }
+
+    #[test]
+    fn update_installer_url_validates_versions() {
+        assert_eq!(
+            update_installer_url("0.7.0").unwrap(),
+            "https://github.com/Angelyeye/winisland/releases/download/v0.7.0/WinIsland_0.7.0_x64-setup.exe"
+        );
+        for bad in ["", "latest", "1.2.3/../evil", "v1.2.3", "1.2.3?x=1", "1..2", ".5", "5."] {
+            assert!(update_installer_url(bad).is_err(), "expected rejection for {bad:?}");
+        }
+        assert!(update_installer_url(&"9".repeat(30)).is_err());
+    }
+
+    #[test]
+    #[ignore = "network: downloads the real release installer from GitHub"]
+    fn live_download_installer_verifies_pe_header() {
+        let info = check_for_update_blocking().expect("GitHub Releases latest page should be reachable");
+        let dir = std::env::temp_dir().join(format!("winisland-update-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, size) =
+            download_installer_file(&info.latest, &dir, |_, _, _| {}).expect("installer download should succeed");
+        assert!(size > 1_000_000, "installer is unexpectedly small: {size}");
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[..2], b"MZ");
+        println!("downloaded installer v{}: {} bytes to {}", info.latest, size, path.display());
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir(&dir);
     }
 
     #[test]
