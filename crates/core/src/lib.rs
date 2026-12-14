@@ -5,7 +5,9 @@
 //! machine and the local service surface (named pipe + loopback HTTP).
 
 pub mod engine;
+pub mod paths;
 pub mod protocol;
+pub mod server;
 pub mod state;
 pub mod store;
 pub mod usage;
