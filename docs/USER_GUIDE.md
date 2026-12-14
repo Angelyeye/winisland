@@ -13,8 +13,8 @@ WinIsland 是 Windows 上的 AI 编程 Agent 控制岛：贴靠屏幕顶部、�
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.3.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
-| `WinIsland-0.3.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
+| `WinIsland_0.4.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
+| `WinIsland-0.4.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
 
 便携包内必须让 `winisland.exe` 与 `winisland-hook.exe` 保持在同一目录
 （安装 hooks 时要用后者）。首次启动后，屏幕顶部中央会出现一枚小岛，系统托盘
@@ -108,6 +108,17 @@ code --install-extension winisland-vscode-0.1.0.vsix
   `N 个会话出错` → `N 个会话有新动态` → `一切安静`。
 - 右侧彩色圆点代表最近的会话与状态；有请求时显示琥珀色待处理角标。
 - **鼠标移入即展开**；移开后经过「收起延迟」（默认 420 ms）自动收起。
+
+### 视觉与动效（对齐 Vibe Island）
+
+- 界面自 0.4.0 起对齐 [vibeisland.app](https://vibeisland.app/zh/) 的像素终端风格：
+  暖炭黑点阵画布、悬浮的近黑胶囊、带红黄绿三色窗点的终端窗格卡片、`$` 开头的
+  命令块、`#` 开头的请求标题，以及绿/蓝/橙/青/紫的状态语义色。
+- 字体随应用自托管（离线可用）：品牌与分区标签用 **Departure Mono / Geist Pixel
+  Square**，正文与代码用 **JetBrains Mono**，中文回退到系统字体；字体许可与
+  来源见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
+- 动效包括弹簧展开/收起、活跃标签填充、品牌 `WINISLAND_` 光标闪烁、working/等待
+  状态点脉冲、卡片逐张入场与 Toast 弹入。**设置 → 体验 → 减弱动效** 可关闭全部动画。
 
 ### 展开面板
 

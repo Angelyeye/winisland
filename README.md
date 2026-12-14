@@ -14,11 +14,12 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ## 现在能用什么
 
-> 当前版本 `0.3.0`（公开预览版）。核心链路已跑通并有 276 项自动测试覆盖；通知点击跳转、Windows Terminal 精确 tab、自动更新与代码签名等仍在补齐。
+> 当前版本 `0.4.0`（公开预览版）。核心链路已跑通并有 276 项自动测试覆盖；UI 与动效对齐 [vibeisland.app](https://vibeisland.app/zh/) 的像素终端风格。通知点击跳转、Windows Terminal 精确 tab、自动更新与代码签名等仍在补齐。
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
-| 贴顶居中灵动向（收起态） | ✅ 已实现 | 顶部居中、圆角下沿、状态摘要、Agent 色点、待处理计数 |
+| 贴顶居中灵动岛（收起态） | ✅ 已实现 | 黑色悬浮胶囊（不贴边）、像素终端字形、状态摘要、彩色状态点、待处理计数 |
+| 视觉与动效（对齐 Vibe Island） | ✅ 已实现 | 暖炭黑点阵画布、终端窗格卡片（三色窗点 + `$` 终端块）、自托管 **Departure Mono / Geist Pixel Square / JetBrains Mono**、绿/蓝/橙/青/紫状态色、Terracotta 强调色；弹簧展开、活跃 Tab 填充、品牌光标闪烁、状态点脉冲、卡片入场与 Toast 弹入；像素海岛应用图标与托盘图标 |
 | 悬停展开 / 移开收起 / 固定 | ✅ 已实现 | 收起延迟、面板高度、顶部偏移均可在设置中调整 |
 | 不抢焦点 / 置顶 / 不占任务栏 | ✅ 已实现 | `WS_EX_NOACTIVATE` + `WS_EX_TOOLWINDOW` + 置顶；输入答案时临时接管焦点，失焦即恢复 |
 | 会话卡片（8 种状态） | ✅ 已实现 | 空闲 / 工作中 / 等待批准 / 等待回答 / 等待计划审阅 / 完成 / 出错 / 已中断 |
@@ -54,14 +55,24 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 > 截图来自 UI 的演示数据预览（`web/` 的 `Preview` 模式），用于展示组件与布局。
 
+### 视觉与动效：对齐 Vibe Island
+
+从 0.4.0 起，界面采用与 [vibeisland.app](https://vibeisland.app/zh/) 一致的视觉语言（只对齐风格，不复制其代码、图标或素材）：
+
+- **画布与层次**：暖炭黑 `#111111` 点阵背景；收起态是近黑悬浮胶囊，展开态是带三色窗点的终端窗格面板；会话/用量/设置均使用深色半透明卡片与细描边。
+- **字体**：品牌、分区标题与标签使用像素风 **Departure Mono / Geist Pixel Square**，正文与代码使用 **JetBrains Mono**（中文回退到系统 UI 字体）。字体随应用自托管打包，离线可用；许可见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) 与 `web/public/fonts/LICENSE-*`。
+- **状态色**：沿用 Vibe Island 的语义色板 —— idle 绿 `#4ade80`、working 蓝 `#60a5fa`、审批橙 `#fb923c`、提问青 `#22d3ee`、计划紫 `#c084fc`、error 红 `#f87171`、interrupted 灰；品牌强调色为 Terracotta `#d97757`。
+- **动效**：面板与 Toast 使用 `cubic-bezier(.175,.885,.32,1.1)` 弹簧入场；活跃 Tab 有自左向右的填充过渡；品牌 `WINISLAND_` 光标闪烁；working/等待状态点以 Vibe Island 式 `opacity 1 → .4 → 1` 脉冲；卡片逐张入场、按钮悬停轻抬。设置中的「减弱动效」会关闭全部动画。
+- 实现位于 [web/src/vibe-theme.css](./web/src/vibe-theme.css)，在原有布局层之上覆盖主题；应用/托盘/网站图标由 `scripts/gen_icons.py` 原创生成像素海岛标识。
+
 ## 安装
 
 [GitHub Releases](https://github.com/Angelyeye/winisland/releases) 提供两种 Windows x64 产物（由 `scripts/prepare-release.ps1` / GitHub Actions 生成）：
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.3.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
-| `WinIsland-0.3.0-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
+| `WinIsland_0.4.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
+| `WinIsland-0.4.0-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
 
 系统要求：Windows 10 22H2+ / Windows 11 x64，WebView2 Runtime（Win11 内置）。
 当前为未签名预览版，SmartScreen 可能提示。安装后请按 [用户指南](./docs/USER_GUIDE.md) 在 **设置 → Agent 接入** 中连接 Codex / Antigravity，或按 [DSH 插件说明](./packages/dsh-plugin/README.md) 安装插件。
@@ -96,7 +107,7 @@ crates/
   core/       协议、reducer、SQLite、用量告警、engine、适配器、HTTP/命名管道服务（Rust，141 项单测 + 4 ignored 夹具/实机）
   helper/     winisland-hook.exe：Codex / Antigravity hooks 桥（无控制台窗口，fail-open）
   app/        Tauri 2 桌面壳：灵动岛窗口、托盘、单实例、系统通知、全屏隐藏、全局快捷键、安静时段、终端回退、命令、日志（8 项集成测试）
-web/          React 19 + TypeScript + Vite + Zustand 界面（中 / 英）
+web/          React 19 + TypeScript + Vite + Zustand 界面（中 / 英）；Vibe Island 主题在 src/vibe-theme.css，自托管字体与许可在 public/fonts
 packages/
   dsh-plugin/ DeepSeek Harness Cordis 插件（host + relay + web client + 安装生成器，58 项测试）
   vscode-ext/ VS Code 系列「跳回终端」扩展（editor 导航队列长轮询，60 项测试 + VSIX 打包）
@@ -125,7 +136,7 @@ cargo build --release -p winisland -p winisland-hook
 
 # 或者一步到位：构建 helper sidecar + Tauri 壳 → NSIS 安装包 + 便携 zip
 pwsh scripts/prepare-release.ps1
-# 产物在 artifacts/：WinIsland_0.3.0_x64-setup.exe、WinIsland-0.3.0-windows-x64-portable.zip
+# 产物在 artifacts/：WinIsland_0.4.0_x64-setup.exe、WinIsland-0.4.0-windows-x64-portable.zip
 ```
 
 开发调试：

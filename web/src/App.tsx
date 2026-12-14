@@ -3,7 +3,7 @@ import { api, isTauri } from './api';
 import { useStore, deriveSounds, type Tab } from './store';
 import { agentKey, filterSilentSnapshot } from './format';
 import { playSound } from './sound';
-import { ChevronDown, ChevronUp, Logo, Pin } from './components/Icons';
+import { ChevronDown, ChevronUp, Logo, Pin, PixelPrompt } from './components/Icons';
 import { AgentBadge } from './components/Bits';
 import { SessionCard } from './components/SessionCard';
 import { UsagePanel } from './components/UsagePanel';
@@ -80,8 +80,7 @@ function Pill({ now }: { now: number }) {
 
   return (
     <div className={`pill tone-${tone}`} role="button" aria-label={text}>
-      <span className="pill-shine" />
-      <Logo size={23} />
+      <PixelPrompt size={19} className="pill-glyph" />
       <span className="pill-text">{text}</span>
       <span className="pill-dots" aria-hidden="true">
         {visible.map((session) => (
@@ -192,8 +191,13 @@ function ExpandedPanel({ now }: { now: number }) {
   return (
     <div className="panel">
       <header className="panel-head">
+        <span className="win-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
         <div className="brand">
-          <Logo size={22} />
+          <Logo size={20} />
           <span className="brand-name">WinIsland</span>
           {demo && <span className="demo-chip">Preview</span>}
         </div>
@@ -250,6 +254,7 @@ function ExpandedPanel({ now }: { now: number }) {
 export default function App() {
   const ready = useStore((s) => s.ready);
   const expanded = useStore((s) => s.expanded);
+  const demo = useStore((s) => s.demo);
   const reduceMotion = useStore((s) => s.prefs.reduceMotion);
   const snapshot = useStore((s) => s.snapshot);
   const toast = useStore((s) => s.toast);
@@ -345,7 +350,7 @@ export default function App() {
 
   return (
     <div
-      className={`shell ${expanded ? 'expanded' : 'collapsed'} ${reduceMotion ? 'reduce-motion' : ''}`}
+      className={`shell ${expanded ? 'expanded' : 'collapsed'} ${demo ? 'demo' : ''} ${reduceMotion ? 'reduce-motion' : ''}`}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >

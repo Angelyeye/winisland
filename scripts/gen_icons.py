@@ -1,98 +1,68 @@
 """Generate WinIsland's original icon set (no third-party assets).
 
+The mark follows the app's Vibe Island visual language: a warm charcoal tile,
+a terracotta pixel sun, a green pixel island with a palm and blue water
+pixels. It is drawn procedurally with Pillow so the icon, tray icon and
+in-app SVG logo stay recognisably the same.
+
 Usage: python scripts/gen_icons.py
-Requires Pillow. Outputs to crates/app/icons/.
+Requires Pillow. Outputs to crates/app/icons/ (and web/public/favicon.png).
 """
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "crates" / "app" / "icons"
+PUBLIC = Path(__file__).resolve().parent.parent / "web" / "public"
 OUT.mkdir(parents=True, exist_ok=True)
+PUBLIC.mkdir(parents=True, exist_ok=True)
 
 S = 1024
-
-
-def lerp(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
-    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))  # type: ignore[return-value]
+G = 32  # one pixel-art cell in master pixels (32 x 32 grid)
 
 
 def make_master() -> Image.Image:
-    # Diagonal indigo -> teal gradient on a rounded square.
-    grad = Image.new("RGB", (S, S))
-    px = grad.load()
-    c1 = (79, 108, 255)
-    c2 = (34, 196, 190)
-    c3 = (124, 92, 255)
-    for y in range(S):
-        for x in range(0, S, 1):
-            t = (x + y) / (2 * S)
-            u = x / S
-            col = lerp(lerp(c1, c2, t), c3, 0.35 * (1 - u) * (1 - t))
-            px[x, y] = col
-    mask = Image.new("L", (S, S), 0)
-    md = ImageDraw.Draw(mask)
-    md.rounded_rectangle((48, 48, S - 48, S - 48), radius=232, fill=255)
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    mask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((40, 40, S - 40, S - 40), radius=224, fill=255)
+
+    # Warm charcoal vertical gradient (#202023 -> #0c0c0e).
+    grad = Image.new("RGB", (S, S))
+    gp = grad.load()
+    for y in range(S):
+        t = y / (S - 1)
+        c = (int(round(34 - 22 * t)), int(round(34 - 22 * t)), int(round(37 - 23 * t)))
+        for x in range(S):
+            gp[x, y] = c
     img.paste(grad, (0, 0), mask)
-
-    # Subtle top highlight for depth.
-    hi = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    hd = ImageDraw.Draw(hi)
-    hd.rounded_rectangle((90, 70, S - 90, 430), radius=200, fill=(255, 255, 255, 24))
-    hi = hi.filter(ImageFilter.GaussianBlur(36))
-    hi.putalpha(Image.composite(hi.getchannel("A"), Image.new("L", (S, S), 0), mask))
-    img = Image.alpha_composite(img, hi)
-
     draw = ImageDraw.Draw(img)
+    # Subtle inner rim for the tile edge.
+    draw.rounded_rectangle((48, 48, S - 56, S - 56), radius=216, outline=(255, 255, 255, 34), width=8)
 
-    # The "island": a floating pill attached to the top edge, with a small gap
-    # above it so the shape reads as a hanging island.
-    pill_box = (196, 236, S - 196, 548)
-    shadow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadow)
-    sd.rounded_rectangle((196, 264, S - 196, 588), radius=156, fill=(8, 14, 40, 150))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(40))
-    img = Image.alpha_composite(img, shadow)
-    draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle(pill_box, radius=156, fill=(12, 18, 38, 235))
-    # Inner glass rim.
-    draw.rounded_rectangle(pill_box, radius=156, outline=(255, 255, 255, 70), width=10)
+    def px(x: int, y: int, w: int, h: int, color: tuple[int, int, int, int]) -> None:
+        draw.rectangle((x * G, y * G, (x + w) * G - 1, (y + h) * G - 1), fill=color)
 
-    # Three status dots: working (cyan), waiting (amber), done (green).
-    dots = [
-        (364, 392, 66, (86, 224, 255)),
-        (512, 392, 66, (255, 198, 92)),
-        (660, 392, 66, (116, 240, 170)),
-    ]
-    for cx, cy, r, col in dots:
-        glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        gd.ellipse((cx - r - 22, cy - r - 22, cx + r + 22, cy + r + 22), fill=(*col, 90))
-        glow = glow.filter(ImageFilter.GaussianBlur(26))
-        img = Image.alpha_composite(img, glow)
-        draw = ImageDraw.Draw(img)
-        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(*col, 255))
-        draw.ellipse((cx - r + 20, cy - r + 14, cx - r + 46, cy - r + 40), fill=(255, 255, 255, 190))
+    # Terracotta sun.
+    px(21, 6, 4, 4, (217, 119, 87, 255))
+    # Palm trunk and fronds.
+    px(14, 9, 2, 7, (138, 138, 138, 255))
+    px(16, 10, 4, 2, (138, 138, 138, 255))
+    px(16, 12, 2, 2, (138, 138, 138, 255))
+    # Pixel island: bright top, darker base.
+    px(12, 15, 6, 2, (52, 211, 153, 255))
+    px(9, 17, 12, 2, (52, 211, 153, 255))
+    px(6, 19, 20, 2, (31, 157, 107, 255))
+    # Blue water shimmer.
+    px(5, 23, 5, 2, (96, 165, 250, 255))
+    px(12, 25, 6, 1, (96, 165, 250, 255))
+    px(21, 22, 4, 1, (96, 165, 250, 190))
+    # Tiny status pixels below the water: green / orange / blue.
+    px(9, 27, 3, 2, (52, 211, 153, 255))
+    px(14, 27, 3, 2, (251, 146, 60, 255))
+    px(19, 27, 3, 2, (96, 165, 250, 255))
 
-    # Signal arc above the pill: the agent "waking up".
-    arc = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ad = ImageDraw.Draw(arc)
-    for i, (spread, alpha) in enumerate([(150, 70), (210, 46), (272, 28)]):
-        ad.arc((S // 2 - 260 - spread // 2, 130 - spread // 2, S // 2 + 260 + spread // 2, 470 + spread // 2),
-               start=212, end=328, fill=(255, 255, 255, alpha), width=22 - i * 3)
-    arc = arc.filter(ImageFilter.GaussianBlur(3))
-    img = Image.alpha_composite(img, arc)
-
-    # Bottom accent: three rising bars, "momentum".
-    for i, (bx, bh) in enumerate([(392, 92), (468, 142), (544, 196), (620, 142), (696, 92)]):
-        alpha = 120 + i * 18
-        draw.rounded_rectangle((bx, 830 - bh + 44, bx + 56, 830 + 44), radius=28, fill=(255, 255, 255, alpha))
-
-    # Re-apply rounded mask to clean up anything outside the tile.
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     out.paste(img, (0, 0), mask)
     return out
@@ -116,12 +86,17 @@ def main() -> None:
         ("Square310x310Logo.png", 310),
         ("StoreLogo.png", 50),
     ]:
-        master.resize((size, size), Image.LANCZOS).save(OUT / name)
-    master.save(OUT / "icon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    # Tray icons are small and need crisp silhouettes; the rounded tile works at 64px.
+        resample = Image.NEAREST if size <= 44 else Image.LANCZOS
+        master.resize((size, size), resample).save(OUT / name)
+    master.save(
+        OUT / "icon.ico",
+        sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+    )
+    # Tray icons are small and need crisp silhouettes.
     tray = master.resize((64, 64), Image.LANCZOS)
     tray.save(OUT / "tray.png")
-    print(f"icons written to {OUT}")
+    tray.save(PUBLIC / "favicon.png")
+    print(f"icons written to {OUT}; favicon written to {PUBLIC / 'favicon.png'}")
 
 
 if __name__ == "__main__":

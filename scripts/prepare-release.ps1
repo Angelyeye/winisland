@@ -31,6 +31,11 @@ New-Item -ItemType Directory -Force $sidecarDir | Out-Null
 Copy-Item (Join-Path $root 'target/release/winisland-hook.exe') `
   (Join-Path $sidecarDir 'winisland-hook-x86_64-pc-windows-msvc.exe') -Force
 
+# Always recompile the app crate so the freshly built frontend, fonts and icons
+# are embedded even when Rust sources did not change since the previous build.
+Write-Host '== clean app crate (re-embed frontend assets) ==' -ForegroundColor Cyan
+cargo clean -p winisland | Out-Null
+
 if ($PortableOnly) {
   Write-Host '== app release build (portable) ==' -ForegroundColor Cyan
   cargo build --release -p winisland
@@ -56,6 +61,9 @@ Copy-Item (Join-Path $root 'target/release/winisland-hook.exe') $stage
 foreach ($doc in 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md') {
   Copy-Item (Join-Path $root $doc) $stage
 }
+$stageLicenses = Join-Path $stage 'licenses'
+New-Item -ItemType Directory -Force -Path $stageLicenses | Out-Null
+Get-ChildItem (Join-Path $root 'web/public/fonts/LICENSE-*.txt') | ForEach-Object { Copy-Item $_.FullName $stageLicenses -Force }
 $vsix = Get-ChildItem (Join-Path $root 'packages/vscode-ext/dist/*.vsix') -ErrorAction SilentlyContinue
 foreach ($file in $vsix) { Copy-Item $file.FullName $stage -Force; Copy-Item $file.FullName $artifacts -Force }
 $zip = Join-Path $artifacts "WinIsland-$version-windows-x64-portable.zip"

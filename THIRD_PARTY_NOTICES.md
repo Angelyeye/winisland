@@ -55,12 +55,36 @@ SOFTWARE.
   structure and pass-through output). **No Open Island source code is copied,
   vendored, linked, or derived into WinIsland.** WinIsland remains MIT.
 
-### Vibe Island (proprietary) — behaviour benchmark only
+### Vibe Island (proprietary) — behaviour and visual-style reference
 
-- No code, assets, brand names, icons, sounds, screenshots or other materials
-  are taken from Vibe Island. No reverse engineering is performed. WinIsland's
-  icons, logo, sounds and CSS are original (see `scripts/gen_icons.py`,
-  `web/src/sound.ts`).
+- Public website consulted: <https://vibeisland.app/zh/> (and its public docs
+  and changelog pages), together with the MIT-licensed Daozai reference for
+  protocol research. The public site was used as the visual/motion style
+  target requested for WinIsland: warm charcoal dotted canvas, near-black
+  capsule island, terminal-window panels with traffic-light dots, pixel /
+  monospace typography and the green / blue / orange / cyan / purple status
+  palette.
+- No Vibe Island application code, brand icons, logos, sounds or screenshots
+  are copied or bundled. WinIsland's own pixel-island icon, SVG logo, CSS and
+  WebAudio cues are original (see `scripts/gen_icons.py`,
+  `web/src/components/Icons.tsx`, `web/src/vibe-theme.css`, `web/src/sound.ts`).
+  No reverse engineering of the proprietary app is performed.
+
+### Bundled fonts (self-hosted under `web/public/fonts/`)
+
+The Vibe Island style layer uses these open-source fonts; each is bundled with
+its license text next to the font files and shipped in the portable archive.
+
+- **JetBrains Mono** — SIL Open Font License 1.1, Copyright 2020 The JetBrains
+  Mono Project Authors (<https://github.com/JetBrains/JetBrainsMono>). Files:
+  `JetBrainsMono-Regular.woff2`, `JetBrainsMono-Bold.woff2`,
+  `LICENSE-JetBrainsMono.txt`.
+- **Departure Mono** — MIT License, Copyright (c) 2024 Helena Zhang & Tobias
+  Fried (<https://github.com/rektdeckard/departure-mono>). File:
+  `DepartureMono-Regular.woff2`, `LICENSE-DepartureMono.txt`.
+- **Geist Pixel Square** — SIL Open Font License 1.1, Copyright (c) 2023
+  Vercel, in collaboration with basement.studio. File:
+  `GeistPixel-Square.woff2`, `LICENSE-GeistPixel.txt`.
 
 ## Agent documentation
 
@@ -87,4 +111,3 @@ WinIsland binary distributions include the following open-source components
 The full license texts of bundled dependencies are available in the respective
 packages; `cargo deny` / `cargo about` can generate a consolidated report from
 `Cargo.lock` for redistribution.
-

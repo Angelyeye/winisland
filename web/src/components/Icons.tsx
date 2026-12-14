@@ -21,24 +21,32 @@ function Svg({ size = 16, children, ...rest }: IconProps & { children: React.Rea
   );
 }
 
-/** WinIsland's original brand mark: a dark pill with three status lights. */
+/** WinIsland's original pixel-island mark: terracotta sun, pixel palm island and water. */
 export function Logo({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="wi-logo-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5b7cff" />
-          <stop offset="0.55" stopColor="#4a6df5" />
-          <stop offset="1" stopColor="#22c4be" />
-        </linearGradient>
-      </defs>
-      <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#wi-logo-bg)" />
-      <rect x="1" y="1" width="30" height="30" rx="9" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="0.8" />
-      <rect x="5.5" y="10" width="21" height="12" rx="6" fill="#0d1222" />
-      <rect x="5.5" y="10" width="21" height="12" rx="6" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.7" />
-      <circle cx="11.6" cy="16" r="2.1" fill="#5be1ff" />
-      <circle cx="16" cy="16" r="2.1" fill="#ffc65c" />
-      <circle cx="20.4" cy="16" r="2.1" fill="#74f0aa" />
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" shapeRendering="crispEdges">
+      <rect x="1" y="1" width="30" height="30" rx="7" fill="#151517" />
+      <rect x="1.5" y="1.5" width="29" height="29" rx="6.5" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
+      <rect x="21" y="6" width="4" height="4" fill="#d97757" />
+      <rect x="14" y="9" width="2" height="7" fill="#8a8a8a" />
+      <rect x="16" y="10" width="4" height="1.6" fill="#8a8a8a" />
+      <rect x="16" y="12" width="2" height="1.6" fill="#8a8a8a" />
+      <rect x="12" y="15" width="6" height="2" fill="#34d399" />
+      <rect x="9" y="17" width="12" height="2" fill="#34d399" />
+      <rect x="6" y="19" width="20" height="2" fill="#1f9d6b" />
+      <rect x="5" y="23" width="5" height="2" fill="#60a5fa" />
+      <rect x="12" y="24.5" width="6" height="1.5" fill="#60a5fa" />
+      <rect x="21" y="22" width="4" height="1.5" fill="#60a5fa" opacity="0.7" />
+    </svg>
+  );
+}
+
+/** Pixel terminal prompt glyph used in the collapsed island; colour comes from CSS. */
+export function PixelPrompt({ size = 18, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" shapeRendering="crispEdges" className={className}>
+      <path fill="currentColor" d="M2 2h2v2H2zM4 4h2v2H4zM6 6h2v2H6zM4 8h2v2H4zM2 10h2v2H2z" />
+      <rect x="9" y="10" width="5" height="2" fill="currentColor" opacity="0.75" />
     </svg>
   );
 }

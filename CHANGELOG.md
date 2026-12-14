@@ -3,6 +3,35 @@
 All notable changes to WinIsland are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.0] — 2026-12-15
+
+### Changed — Vibe Island visual & motion language
+
+- **Full UI restyle** to match <https://vibeisland.app/zh/>: warm charcoal
+  (`#111111`) dot-grid canvas; near-black floating capsule island (no longer
+  flush to the top edge); terminal-window panels with red/yellow/green window
+  dots; dark translucent cards; `$` command blocks and `#` request titles.
+- **Self-hosted fonts** (`web/public/fonts/`): Departure Mono and Geist Pixel
+  Square for the brand, section titles and labels; JetBrains Mono for body and
+  code (CJK falls back to the system UI font). Licenses are bundled and listed
+  in `THIRD_PARTY_NOTICES.md`; preloaded in `index.html`.
+- **Vibe Island status palette**: idle green `#4ade80`, working blue
+  `#60a5fa`, approval orange `#fb923c`, question cyan `#22d3ee`, plan purple
+  `#c084fc`, error red `#f87171`, interrupted grey, terracotta accent
+  `#d97757`. Pixel status dots, square agent badges, terminal-style buttons
+  (green Allow, red-tinted Deny, white primary), pixel switches/sliders.
+- **Motion**: spring panel/pill/toast entrances
+  (`cubic-bezier(.175,.885,.32,1.1)`), left-to-right active-tab fill, blinking
+  brand cursor `WINISLAND_`, pulsing working/waiting dots, staggered card
+  entrance, hover lift on buttons; all disabled by "Reduce motion".
+- **Original pixel-island icon set**: `scripts/gen_icons.py` now draws a
+  charcoal tile with terracotta sun, green pixel island/palm and blue water
+  (app icon, tray icon, installer icons and `favicon.png`); the in-app SVG
+  logo and collapsed-island pixel prompt were redrawn to match.
+- The theme lives in `web/src/vibe-theme.css` on top of the layout stylesheet;
+  release builds now clean the app crate so the fresh frontend/fonts/icons are
+  always embedded.
+
 ## [0.1.0] — 2026-12-15
 
 First public developer preview of the Windows control island for AI coding
