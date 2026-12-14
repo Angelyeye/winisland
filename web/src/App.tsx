@@ -91,7 +91,7 @@ function Pill({ now }: { now: number }) {
         ))}
       </span>
       {pendingTotal > 0 ? (
-        <span className="pill-badge">{t('pill.pendingShort', { n: pendingTotal })}</span>
+        <span className="pill-badge">{pendingTotal}</span>
       ) : (
         sessions.length > 0 && <span className="pill-count">{sessions.length}</span>
       )}

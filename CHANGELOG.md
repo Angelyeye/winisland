@@ -3,6 +3,28 @@
 All notable changes to WinIsland are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.4.1] — 2026-12-15
+
+### Changed — closer to Vibe Island's capsule and panel
+
+- Collapsed capsule now mirrors the reference hero island: the pixel prompt
+  stays green across states (pulsing for working/waiting, red for errors),
+  and the right-hand pending indicator is a compact numeric green chip
+  instead of a wide orange label. The summary text already states what is
+  waiting, so the capsule reads `>_  N 项待处理  •••  [N]`.
+- Expanded panel and cards were darkened slightly (panel `#131314 → #0b0b0c`,
+  cards `rgba(28,28,29,.78)`, softer dot grid) to sit closer to Vibe
+  Island's near-black control panel observed in its live demo.
+- Demo screenshots regenerated for the new capsule and panels.
+
+### Verified
+
+- Real Tauri window end-to-end click: a live `approval_request` event rendered
+  the Vibe Island styled approval card; a real mouse click (Win32
+  `SetCursorPos`/`mouse_event`) on the green **允许一次** button produced
+  `{"decision":"allow_once"}` on the local decision API, the pending list was
+  cleared and the card switched to **工作中**.
+
 ## [0.4.0] — 2026-12-15
 
 ### Changed — Vibe Island visual & motion language

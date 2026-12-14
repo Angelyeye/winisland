@@ -14,7 +14,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ## 现在能用什么
 
-> 当前版本 `0.4.0`（公开预览版）。核心链路已跑通并有 276 项自动测试覆盖；UI 与动效对齐 [vibeisland.app](https://vibeisland.app/zh/) 的像素终端风格。通知点击跳转、Windows Terminal 精确 tab、自动更新与代码签名等仍在补齐。
+> 当前版本 `0.4.1`（公开预览版）。核心链路已跑通并有 276 项自动测试覆盖；UI 与动效对齐 [vibeisland.app](https://vibeisland.app/zh/) 的像素终端风格。通知点击跳转、Windows Terminal 精确 tab、自动更新与代码签名等仍在补齐。
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
@@ -71,8 +71,8 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.4.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
-| `WinIsland-0.4.0-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
+| `WinIsland_0.4.1_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
+| `WinIsland-0.4.1-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
 
 系统要求：Windows 10 22H2+ / Windows 11 x64，WebView2 Runtime（Win11 内置）。
 当前为未签名预览版，SmartScreen 可能提示。安装后请按 [用户指南](./docs/USER_GUIDE.md) 在 **设置 → Agent 接入** 中连接 Codex / Antigravity，或按 [DSH 插件说明](./packages/dsh-plugin/README.md) 安装插件。
@@ -136,7 +136,7 @@ cargo build --release -p winisland -p winisland-hook
 
 # 或者一步到位：构建 helper sidecar + Tauri 壳 → NSIS 安装包 + 便携 zip
 pwsh scripts/prepare-release.ps1
-# 产物在 artifacts/：WinIsland_0.4.0_x64-setup.exe、WinIsland-0.4.0-windows-x64-portable.zip
+# 产物在 artifacts/：WinIsland_0.4.1_x64-setup.exe、WinIsland-0.4.1-windows-x64-portable.zip
 ```
 
 开发调试：

@@ -4,7 +4,7 @@ members = ["crates/core", "crates/helper", "crates/app"]
 exclude = ["web", "packages/dsh-plugin", "packages/vscode-ext"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 license = "MIT"
 authors = ["WinIsland contributors"]
