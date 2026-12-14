@@ -13,8 +13,8 @@ WinIsland 是 Windows 上的 AI 编程 Agent 控制岛：贴靠屏幕顶部、�
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.5.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
-| `WinIsland-0.5.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
+| `WinIsland_0.6.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
+| `WinIsland-0.6.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
 
 便携包内必须让 `winisland.exe` 与 `winisland-hook.exe` 保持在同一目录
 （安装 hooks 时要用后者）。首次启动后，屏幕顶部中央会出现一枚小岛，系统托盘
@@ -108,6 +108,9 @@ code --install-extension winisland-vscode-0.1.0.vsix
   `N 个会话出错` → `N 个会话有新动态` → `一切安静`。
 - 右侧彩色圆点代表最近的会话与状态；有请求时显示琥珀色待处理角标。
 - **鼠标移入即展开**；移开后经过「收起延迟」（默认 420 ms）自动收起。
+- 首次使用尚无可识别的 Agent 接入时，空会话页会显示引导提示与白色主按钮
+  **接入 Agent →**，点击直接切到设置页完成 Codex / Antigravity / DSH 接入；
+  已接入但暂无会话时显示「打开设置」入口。
 
 ### 视觉与动效（对齐 Vibe Island）
 

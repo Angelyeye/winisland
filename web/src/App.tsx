@@ -107,6 +107,9 @@ function SessionsView({ now }: { now: number }) {
   const t = useStore((s) => s.t);
   const snapshot = useStore((s) => s.snapshot);
   const silentRules = useStore((s) => s.prefs.silentRules);
+  const setTab = useStore((s) => s.setTab);
+  const integrations = useStore((s) => s.integrations);
+  const noneConnected = integrations.length > 0 && integrations.every((item) => !item.installed);
   const archived = useStore((s) => s.archived);
   const loadArchived = useStore((s) => s.loadArchived);
   const archiveSession = useStore((s) => s.archiveSession);
@@ -159,6 +162,20 @@ function SessionsView({ now }: { now: number }) {
           </div>
           <div className="empty-title">{t('empty.title')}</div>
           <div className="empty-hint">{t('empty.hint')}</div>
+          <div className="empty-actions">
+            {noneConnected ? (
+              <>
+                <div className="empty-setup-hint">{t('empty.setupHint')}</div>
+                <button type="button" className="btn primary" onClick={() => setTab('settings')}>
+                  {t('empty.setup')} →
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn ghost tiny" onClick={() => setTab('settings')}>
+                {t('empty.openSettings')}
+              </button>
+            )}
+          </div>
         </div>
         {archivedBlock}
       </>

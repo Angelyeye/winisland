@@ -1185,6 +1185,40 @@ textarea.input {
   color: #8a8a8a;
 }
 
+.empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px;
+}
+
+.empty-setup-hint {
+  max-width: 300px;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: #9a9a9a;
+}
+
+.empty-actions .btn.primary {
+  height: 30px;
+  padding: 0 15px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.empty-actions .btn.ghost.tiny {
+  color: #8a8a8a;
+  border: 1px solid transparent;
+}
+
+.empty-actions .btn.ghost.tiny:hover {
+  color: #d6d6d6;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
 /* ------------------------------------------------------------------ usage */
 
 .usage-rules {

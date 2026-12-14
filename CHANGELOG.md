@@ -3,6 +3,21 @@
 All notable changes to WinIsland are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.6.0] — 2026-12-15
+
+### Added — first-run onboarding in the empty state
+
+- When the Sessions tab is empty and none of the detected integrations is
+  installed, the Vibe Island styled empty state now explains that no agent is
+  connected and shows a white primary CTA **Connect an agent →** (接入 Agent →)
+  that switches straight to the Settings tab.
+- If at least one integration is connected but no session is active, a subtle
+  ghost **Open settings** link is shown instead.
+- Demo preview supports `?empty=1&firstrun=1` to render the onboarding state;
+  screenshot added to `docs/assets/preview-onboarding.png` and README gallery.
+- Republished VSIX now carries the updated extension README (real integrated
+  terminal reveal verification).
+
 ## [0.5.0] — 2026-12-15
 
 ### Added — user-initiated update check

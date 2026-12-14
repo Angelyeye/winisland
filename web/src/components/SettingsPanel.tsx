@@ -388,7 +388,7 @@ export function SettingsPanel() {
       <Section title={t('settings.about')}>
         <Row label={t('settings.version')}>
           <span className="set-value">
-            {info?.version ?? '0.5.0'}
+            {info?.version ?? '0.6.0'}
             {demo ? ' · preview' : ''}
           </span>
         </Row>

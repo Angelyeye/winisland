@@ -230,13 +230,28 @@ export const useStore = create<WinState>()((set, get) => ({
       const archived = await api.getArchivedSessions();
       if (archived) set({ archived });
     } else {
+      const demoBase = demoSnapshot();
+      const demoStatuses = demoIntegrations();
       set({
-        snapshot: demoSnapshot(),
+        snapshot: params.has('empty')
+          ? { ...demoBase, sessions: [], pending_total: 0 }
+          : demoBase,
         demo: true,
         expanded: params.has('expanded'),
         tab: (params.get('tab') as Tab) || 'sessions',
         pinned: params.has('pinned'),
-        integrations: demoIntegrations(),
+        integrations: params.has('firstrun')
+          ? demoStatuses.map((item) => ({
+              ...item,
+              installed: false,
+              up_to_date: false,
+              config_exists: false,
+              events: [],
+              missing_events: [],
+              outdated_events: [],
+              other_handlers: 0,
+            }))
+          : demoStatuses,
         switcherOpen: params.has('switcher'),
       });
       const langParam = params.get('lang');
