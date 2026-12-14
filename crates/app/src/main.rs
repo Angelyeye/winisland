@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri_plugin_global_shortcut::ShortcutState;
 use winisland_core::engine::{AppSnapshot, Engine};
 use winisland_core::protocol::Decision;
 use winisland_core::server::LocalServer;
@@ -40,11 +41,20 @@ struct UiPrefs {
     notifications: bool,
     /// UI language ("zh" or "en"), used for system notification copy.
     language: String,
+    /// Case-insensitive keywords: matching sessions are hidden, silent and never toast.
+    #[serde(default)]
+    silent_rules: Vec<String>,
 }
 
 impl Default for UiPrefs {
     fn default() -> Self {
-        Self { top_offset: 0, panel_height: 640, notifications: true, language: "zh".to_string() }
+        Self {
+            top_offset: 0,
+            panel_height: 640,
+            notifications: true,
+            language: "zh".to_string(),
+            silent_rules: Vec::new(),
+        }
     }
 }
 
@@ -55,6 +65,22 @@ impl UiPrefs {
         if self.language != "en" {
             self.language = "zh".to_string();
         }
+        let mut rules: Vec<String> = Vec::new();
+        for rule in self.silent_rules.drain(..) {
+            let cleaned: String = rule.trim().chars().take(80).collect();
+            if cleaned.is_empty() {
+                continue;
+            }
+            let lower = cleaned.to_lowercase();
+            if rules.iter().any(|existing| existing.to_lowercase() == lower) {
+                continue;
+            }
+            rules.push(cleaned);
+            if rules.len() >= 50 {
+                break;
+            }
+        }
+        self.silent_rules = rules;
         self
     }
 }
@@ -128,6 +154,11 @@ fn dismiss_session(state: State<'_, AppState>, session_id: String) -> AppSnapsho
 }
 
 #[tauri::command]
+fn get_archived_sessions(state: State<'_, AppState>) -> Vec<winisland_core::Session> {
+    state.engine.archived_sessions()
+}
+
+#[tauri::command]
 fn set_island_expanded(
     window: tauri::WebviewWindow,
     state: State<'_, AppState>,
@@ -171,21 +202,66 @@ fn jump_to_session(state: State<'_, AppState>, session_id: String) -> serde_json
             }
         }
     }
+    let env = &session.env;
+    let wezterm_pane = env.get("WEZTERM_PANE").map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    let in_windows_terminal = env.get("WT_SESSION").map(|v| !v.trim().is_empty()).unwrap_or(false);
+    let hints: Vec<String> = [
+        session.project.clone(),
+        session
+            .cwd
+            .as_deref()
+            .and_then(|cwd| cwd.replace('\\', "/").rsplit('/').next().map(str::to_string)),
+        session.title.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|hint| hint.trim().len() >= 2)
+    .collect();
+
     match session.agent {
         AgentSource::Dsh => {
             let target = state.engine.request_navigation(&session_id);
             serde_json::json!({ "status": if target.is_some() { "queued" } else { "not_found" } })
         }
         AgentSource::Codex => {
+            // CLI sessions running inside a terminal: prefer activating that terminal.
+            if let Some(pane) = &wezterm_pane {
+                if platform::focus_wezterm_pane(pane) {
+                    return serde_json::json!({ "status": "focused", "via": "wezterm" });
+                }
+            }
+            if in_windows_terminal && platform::focus_terminal_window(&hints) {
+                return serde_json::json!({ "status": "focused", "via": "windows-terminal" });
+            }
             // Codex Desktop thread deep link. For CLI sessions the OS will simply
             // report that no handler is registered; the UI shows a friendly hint.
             let url = format!("codex://threads/{}", session.id);
             let opened = platform::shell_open(&url);
-            serde_json::json!({ "status": if opened { "opened" } else { "unsupported" }, "url": url })
+            if opened {
+                return serde_json::json!({ "status": "opened", "url": url });
+            }
+            if platform::focus_terminal_window(&hints) {
+                return serde_json::json!({ "status": "focused", "via": "terminal" });
+            }
+            serde_json::json!({ "status": "unsupported", "url": url })
         }
         AgentSource::Antigravity => {
+            if let Some(pane) = &wezterm_pane {
+                if platform::focus_wezterm_pane(pane) {
+                    return serde_json::json!({ "status": "focused", "via": "wezterm" });
+                }
+            }
+            if in_windows_terminal && platform::focus_terminal_window(&hints) {
+                return serde_json::json!({ "status": "focused", "via": "windows-terminal" });
+            }
             let focused = platform::focus_window_contains("Antigravity");
-            serde_json::json!({ "status": if focused { "focused" } else { "not_found" } })
+            if focused {
+                return serde_json::json!({ "status": "focused", "via": "antigravity" });
+            }
+            if platform::focus_terminal_window(&hints) {
+                return serde_json::json!({ "status": "focused", "via": "terminal" });
+            }
+            serde_json::json!({ "status": "not_found" })
         }
         AgentSource::Unknown => serde_json::json!({ "status": "unsupported" }),
     }
@@ -268,6 +344,9 @@ fn uninstall_integration(state: State<'_, AppState>, agent: String) -> integrati
 
 fn toggle_from_backend(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else { return };
+    if state.auto_hidden.load(Ordering::SeqCst) {
+        return;
+    }
     let Some(window) = app.get_webview_window("island") else { return };
     let now_expanded = !state.expanded.load(Ordering::SeqCst);
     let prefs = load_prefs(&state.data_dir);
@@ -339,6 +418,32 @@ fn clip_text(text: &str, max_chars: usize) -> String {
     out
 }
 
+fn session_matches_silent_rules(session: &winisland_core::Session, rules: &[String]) -> bool {
+    if rules.is_empty() {
+        return false;
+    }
+    let mut haystack = String::new();
+    for part in [
+        session.title.as_deref(),
+        session.project.as_deref(),
+        session.last_prompt.as_deref(),
+        session.last_tool_name.as_deref(),
+        session.current_step.as_deref(),
+        session.last_error.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        haystack.push_str(part);
+        haystack.push('\n');
+    }
+    let lower = haystack.to_lowercase();
+    rules.iter().any(|rule| {
+        let keyword = rule.trim().to_lowercase();
+        !keyword.is_empty() && lower.contains(&keyword)
+    })
+}
+
 /// Translate engine snapshot changes into Windows toast notifications.
 fn spawn_notification_task(app: AppHandle, engine: Arc<Engine>) {
     use tauri_plugin_notification::NotificationExt;
@@ -358,10 +463,14 @@ fn spawn_notification_task(app: AppHandle, engine: Arc<Engine>) {
                 continue;
             }
             let english = prefs.language == "en";
+            let silent_rules = prefs.silent_rules.clone();
             let prev_pending: HashSet<String> =
                 prev.sessions.iter().flat_map(|s| s.pending.iter().map(|p| p.id.clone())).collect();
             let mut toasts: Vec<(String, String)> = Vec::new();
             for session in &snapshot.sessions {
+                if session_matches_silent_rules(session, &silent_rules) {
+                    continue;
+                }
                 let name = session_display_title(session);
                 for pending in &session.pending {
                     if prev_pending.contains(&pending.id) {
@@ -395,6 +504,9 @@ fn spawn_notification_task(app: AppHandle, engine: Arc<Engine>) {
                 }
             }
             for session in &snapshot.sessions {
+                if session_matches_silent_rules(session, &silent_rules) {
+                    continue;
+                }
                 let Some(before) = prev.sessions.iter().find(|s| s.id == session.id) else { continue };
                 if before.status == session.status {
                     continue;
@@ -495,6 +607,15 @@ fn main() {
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        toggle_from_backend(app);
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             // A second launch simply reveals the existing island.
             if let Some(state) = app.try_state::<AppState>() {
@@ -528,6 +649,7 @@ fn main() {
             open_data_dir,
             set_startup_enabled,
             get_startup_enabled,
+            get_archived_sessions,
             get_integrations,
             install_integration,
             uninstall_integration
@@ -658,6 +780,14 @@ fn main() {
                 if let Err(err) = setup_tray(app.handle()) {
                     tracing::warn!(error = %err, "failed to create tray icon");
                 }
+                {
+                    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                    if let Err(err) = app.global_shortcut().register("CommandOrControl+Alt+I") {
+                        tracing::warn!(error = %err, "failed to register global shortcut CommandOrControl+Alt+I");
+                    } else {
+                        tracing::info!("global shortcut CommandOrControl+Alt+I registered");
+                    }
+                }
                 spawn_notification_task(handle.clone(), engine.clone());
                 spawn_fullscreen_watcher(handle.clone());
                 let _ = handle; // keep the handle alive for the closures above
@@ -675,4 +805,66 @@ fn main() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use winisland_core::protocol::{AgentSource, Event, EventKind};
+
+    #[test]
+    fn ui_prefs_defaults_and_sanitising() {
+        // Older prefs.json files without notification / silent-rule fields keep sane defaults.
+        let old: UiPrefs = serde_json::from_str(r#"{"top_offset":10,"panel_height":700}"#).unwrap();
+        assert_eq!(old.top_offset, 10);
+        assert!(old.notifications);
+        assert_eq!(old.language, "zh");
+        assert!(old.silent_rules.is_empty());
+
+        let messy = UiPrefs {
+            top_offset: 200,
+            panel_height: 10,
+            notifications: false,
+            language: "fr".into(),
+            silent_rules: vec![
+                " billing ".into(),
+                "BILLING".into(),
+                "  ".into(),
+                "x".repeat(300),
+            ],
+        };
+        let clean = messy.sanitized();
+        assert_eq!(clean.top_offset, 48);
+        assert_eq!(clean.panel_height, 420);
+        assert!(!clean.notifications);
+        assert_eq!(clean.language, "zh");
+        assert_eq!(clean.silent_rules.len(), 2);
+        assert_eq!(clean.silent_rules[0], "billing");
+        assert_eq!(clean.silent_rules[1].chars().count(), 80);
+    }
+
+    #[test]
+    fn silent_rules_match_title_prompt_and_tool_names() {
+        let engine = Engine::in_memory().unwrap();
+        let mut prompt = Event::new(AgentSource::Codex, EventKind::Prompt, "s1");
+        prompt.text = Some("Refactor the Billing reconciliation".into());
+        prompt.title = Some("Refactor billing".into());
+        engine.ingest(prompt).unwrap();
+        let mut tool = Event::new(AgentSource::Codex, EventKind::ToolStart, "s1");
+        tool.tool = Some(winisland_core::ToolInfo {
+            name: "apply_patch".into(),
+            input: Some(serde_json::json!({"command": "cargo test"})),
+            summary: Some("cargo test".into()),
+        });
+        engine.ingest(tool).unwrap();
+        let snapshot = engine.snapshot();
+        let session = &snapshot.sessions[0];
+        assert!(session_matches_silent_rules(session, &["billing".to_string()]));
+        assert!(session_matches_silent_rules(session, &["REFACTOR".to_string()]));
+        assert!(session_matches_silent_rules(session, &["apply_patch".to_string()]));
+        assert!(!session_matches_silent_rules(session, &["kubernetes".to_string()]));
+        assert!(!session_matches_silent_rules(session, &[]));
+        // Blank keywords never silence everything.
+        assert!(!session_matches_silent_rules(session, &["   ".to_string()]));
+    }
 }

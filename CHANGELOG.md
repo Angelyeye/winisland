@@ -47,6 +47,18 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
   `/v1/editor/navigation` with the window's `VSCODE_IPC_HOOK_CLI`, reveals the
   matching terminal and acknowledges. Ships with a dependency-free VSIX builder
   and 60 automated tests (real CLI install into an isolated profile verified).
+- **Silent rules**: settings-managed keywords (title, prompt, tool, step,
+  error) hide matching sessions everywhere and suppress their sounds and
+  toasts, consistently in the UI and the backend notification task.
+- **Archived sessions section**: archived cards can be expanded and restored
+  from the Sessions tab (`get_archived_sessions` command).
+- **Global shortcut**: `Ctrl+Alt+I` toggles the island from any window (via
+  `tauri-plugin-global-shortcut`).
+- **Terminal activation fallback**: Codex / Antigravity CLI sessions running
+  in Windows Terminal (`WT_SESSION`), WezTerm (`WEZTERM_PANE`, pane-level via
+  `wezterm cli activate-pane`) or classic consoles are brought to the
+  foreground when a precise bridge is unavailable; Codex Desktop deep links
+  remain the default for desktop sessions.
 - **`winisland-hook.exe`**: console-less, fail-open hook helper. Codex events
   (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest,
   Stop, Interrupt, SessionEnd) including blocking approval round-trips via the
@@ -75,8 +87,9 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
 - Codex usage comes from local rollout files; Antigravity and DSH usage
   collectors and multi-account switching are not wired yet.
 - Terminal/tab-precise jump bridges (Windows Terminal, VS Code extension) are
-  not included yet; Codex deep link, DSH page navigation and Antigravity window
-  activation work.
+  partially available: the VS Code extension is included and Windows Terminal
+  / WezTerm / conhost get app-level activation fallback, but selecting a
+  specific Windows Terminal tab via UI Automation is not implemented yet.
 - WSL, SSH Remote, Bark, custom-agent extensions, quiet hours, Glance mode and
   automatic updates are planned (see `docs/ROADMAP.md`).
 - Windows toasts in unpackaged/dev runs depend on Windows' toast registration

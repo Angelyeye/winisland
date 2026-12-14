@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, isTauri } from './api';
 import { useStore, deriveSounds, type Tab } from './store';
-import { agentKey } from './format';
+import { agentKey, filterSilentSnapshot } from './format';
 import { playSound } from './sound';
-import { ChevronUp, Logo, Pin } from './components/Icons';
+import { ChevronDown, ChevronUp, Logo, Pin } from './components/Icons';
+import { AgentBadge } from './components/Bits';
 import { SessionCard } from './components/SessionCard';
 import { UsagePanel } from './components/UsagePanel';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -41,8 +42,10 @@ function pendingIds(snapshot: AppSnapshot | null): Set<string> {
 function Pill({ now }: { now: number }) {
   const t = useStore((s) => s.t);
   const snapshot = useStore((s) => s.snapshot);
-  const sessions = snapshot?.sessions ?? [];
-  const pendingTotal = snapshot?.pending_total ?? 0;
+  const silentRules = useStore((s) => s.prefs.silentRules);
+  const filtered = snapshot ? filterSilentSnapshot(snapshot, silentRules) : null;
+  const sessions = filtered?.sessions ?? [];
+  const pendingTotal = filtered?.pending_total ?? 0;
   const working = sessions.filter((s) => s.status === 'working').length;
   const errors = sessions.filter((s) => s.status === 'error').length;
   const unread = sessions.filter((s) => s.unread > 0).length;
@@ -97,17 +100,62 @@ function Pill({ now }: { now: number }) {
 function SessionsView({ now }: { now: number }) {
   const t = useStore((s) => s.t);
   const snapshot = useStore((s) => s.snapshot);
-  const sessions = snapshot?.sessions ?? [];
+  const silentRules = useStore((s) => s.prefs.silentRules);
+  const archived = useStore((s) => s.archived);
+  const loadArchived = useStore((s) => s.loadArchived);
+  const archiveSession = useStore((s) => s.archiveSession);
+  const [showArchived, setShowArchived] = useState(false);
+  const sessions = snapshot ? filterSilentSnapshot(snapshot, silentRules).sessions : [];
+
+  useEffect(() => {
+    void loadArchived();
+  }, [loadArchived]);
+
+  const archivedBlock = archived.length > 0 && (
+    <div className="archived-block">
+      <button
+        type="button"
+        className="archived-toggle"
+        onClick={() => setShowArchived((v) => !v)}
+        aria-expanded={showArchived}
+      >
+        <ChevronDown size={13} className={showArchived ? 'flip' : ''} />
+        {t('sessions.archivedCount', { n: archived.length })}
+      </button>
+      {showArchived && (
+        <div className="archived-list">
+          {archived.map((session) => (
+            <div className="archived-item" key={session.id}>
+              <AgentBadge agent={session.agent} size="sm" />
+              <span className="archived-title">
+                {session.title?.trim() || session.project || t('session.fallbackTitle')}
+              </span>
+              <button
+                type="button"
+                className="btn tiny ghost"
+                onClick={() => void archiveSession(session.id, false)}
+              >
+                {t('sessions.restore')}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
   if (!sessions.length) {
     return (
-      <div className="empty">
-        <div className="empty-art">
-          <Logo size={44} />
+      <>
+        <div className="empty">
+          <div className="empty-art">
+            <Logo size={44} />
+          </div>
+          <div className="empty-title">{t('empty.title')}</div>
+          <div className="empty-hint">{t('empty.hint')}</div>
         </div>
-        <div className="empty-title">{t('empty.title')}</div>
-        <div className="empty-hint">{t('empty.hint')}</div>
-      </div>
+        {archivedBlock}
+      </>
     );
   }
 
@@ -116,6 +164,7 @@ function SessionsView({ now }: { now: number }) {
       {sessions.map((session) => (
         <SessionCard key={session.id} session={session} now={now} />
       ))}
+      {archivedBlock}
     </div>
   );
 }
@@ -129,7 +178,8 @@ function ExpandedPanel({ now }: { now: number }) {
   const setPinned = useStore((s) => s.setPinned);
   const collapse = useStore((s) => s.collapse);
   const demo = useStore((s) => s.demo);
-  const pendingTotal = snapshot?.pending_total ?? 0;
+  const silentRules = useStore((s) => s.prefs.silentRules);
+  const pendingTotal = snapshot ? filterSilentSnapshot(snapshot, silentRules).pending_total : 0;
   const tabs: Tab[] = ['sessions', 'usage', 'settings'];
 
   return (
@@ -214,12 +264,15 @@ export default function App() {
     const previous = lastSnapshot.current;
     if (previous) {
       const state = useStore.getState();
+      const rules = state.prefs.silentRules;
+      const beforeVisible = filterSilentSnapshot(previous, rules);
+      const afterVisible = filterSilentSnapshot(snapshot, rules);
       if (state.prefs.sound && !state.quiet) {
-        for (const cue of deriveSounds(previous, snapshot)) playSound(cue);
+        for (const cue of deriveSounds(beforeVisible, afterVisible)) playSound(cue);
       }
-      const before = pendingIds(previous);
+      const before = pendingIds(beforeVisible);
       let hadNew = false;
-      for (const id of pendingIds(snapshot)) if (!before.has(id)) hadNew = true;
+      for (const id of pendingIds(afterVisible)) if (!before.has(id)) hadNew = true;
       if (hadNew && !state.expanded && !state.quiet) void state.expand();
     }
     lastSnapshot.current = snapshot;

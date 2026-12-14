@@ -152,6 +152,110 @@ pub fn focus_window_contains(needle: &str) -> bool {
     true
 }
 
+struct TerminalSearch {
+    hints_lower: Vec<String>,
+    preferred: Option<HWND>,
+    fallback: Option<HWND>,
+}
+
+unsafe extern "system" fn enum_terminal_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    let state = &mut *(lparam.0 as *mut TerminalSearch);
+    if !IsWindowVisible(hwnd).as_bool() {
+        return BOOL(1);
+    }
+    let mut pid: u32 = 0;
+    GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    if pid == std::process::id() {
+        return BOOL(1);
+    }
+    let mut class_buf = [0u16; 128];
+    let class_len = GetClassNameW(hwnd, &mut class_buf);
+    let class_name = String::from_utf16_lossy(&class_buf[..class_len.max(0) as usize]);
+    let is_windows_terminal = class_name == "CASCADIA_HOSTING_WINDOW_CLASS";
+    let title_len = GetWindowTextLengthW(hwnd);
+    if title_len <= 0 {
+        return BOOL(1);
+    }
+    let mut title_buf = vec![0u16; title_len as usize + 1];
+    let n = GetWindowTextW(hwnd, &mut title_buf);
+    if n <= 0 {
+        return BOOL(1);
+    }
+    let title = String::from_utf16_lossy(&title_buf[..n as usize]).to_lowercase();
+    let is_terminal = is_windows_terminal
+        || title.contains("windows terminal")
+        || title.contains("wezterm")
+        || title.contains("powershell")
+        || title.contains("cmd.exe")
+        || title.contains("命令提示符")
+        || title.contains("windows powershell")
+        || (title.ends_with("终端") && !title.contains("code"));
+    if !is_terminal {
+        return BOOL(1);
+    }
+    if state.fallback.is_none() {
+        state.fallback = Some(hwnd);
+    }
+    let hint_match = state
+        .hints_lower
+        .iter()
+        .any(|hint| hint.len() >= 2 && title.contains(hint.as_str()));
+    if hint_match || is_windows_terminal {
+        state.preferred = Some(hwnd);
+        // A title hint match is the best signal we can get without UI Automation;
+        // stop enumerating as soon as we have one.
+        if hint_match {
+            return BOOL(0);
+        }
+    }
+    BOOL(1)
+}
+
+/// Application-level terminal fallback: bring a Windows Terminal / WezTerm /
+/// classic console window to the foreground. When `hints` (project name, cwd
+/// basename, session title) match a window title that window wins; otherwise
+/// the first Windows Terminal / console window is used. This does not select a
+/// specific tab — it is the documented graceful degradation when no precise
+/// per-tab identifier is available.
+pub fn focus_terminal_window(hints: &[String]) -> bool {
+    let mut search = TerminalSearch {
+        hints_lower: hints
+            .iter()
+            .map(|hint| hint.trim().to_lowercase())
+            .filter(|hint| !hint.is_empty())
+            .collect(),
+        preferred: None,
+        fallback: None,
+    };
+    unsafe {
+        let _ = EnumWindows(Some(enum_terminal_proc), LPARAM(&mut search as *mut _ as isize));
+    }
+    let Some(hwnd) = search.preferred.or(search.fallback) else { return false };
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(hwnd);
+    }
+    true
+}
+
+/// Ask a running WezTerm GUI to activate the pane identified by `WEZTERM_PANE`.
+pub fn focus_wezterm_pane(pane_id: &str) -> bool {
+    let pane = pane_id.trim();
+    if pane.is_empty() || !pane.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    Command::new("wezterm")
+        .args(["cli", "activate-pane", "--pane-id", pane])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
 /// Toggle the current-user开机自启 entry (HKCU Run key). No admin rights needed.
 pub fn set_startup(enabled: bool) -> bool {
     let exe = match std::env::current_exe() {

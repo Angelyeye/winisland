@@ -8,6 +8,7 @@ import type {
   IntegrationActionResult,
   IntegrationStatus,
   JumpResult,
+  Session,
   UiPrefs,
 } from './types';
 
@@ -37,6 +38,7 @@ export const api = {
   archiveSession: (sessionId: string, archived: boolean) =>
     call<AppSnapshot | null>('archive_session', { sessionId, archived }),
   dismissSession: (sessionId: string) => call<AppSnapshot>('dismiss_session', { sessionId }),
+  getArchivedSessions: () => call<Session[]>('get_archived_sessions'),
   setIslandExpanded: (expanded: boolean, height?: number) =>
     call<null>('set_island_expanded', { expanded, height }),
   setInputMode: (active: boolean) => call<null>('set_input_mode', { active }),

@@ -28,7 +28,25 @@ const defaultPrefs: LocalPrefs = {
   reduceMotion: false,
   sound: true,
   notifications: true,
+  silentRules: [],
 };
+
+function normalizeRules(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const value = item.trim().slice(0, 80);
+    if (!value) continue;
+    const key = value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(value);
+    if (out.length >= 50) break;
+  }
+  return out;
+}
 
 function loadPrefs(): LocalPrefs {
   try {
@@ -40,6 +58,7 @@ function loadPrefs(): LocalPrefs {
       ...parsed,
       lang: normalizeLang(parsed.lang),
       hoverDelay: Math.min(2000, Math.max(80, Number(parsed.hoverDelay) || defaultPrefs.hoverDelay)),
+      silentRules: normalizeRules((parsed as Partial<LocalPrefs>).silentRules),
     };
   } catch {
     return { ...defaultPrefs };
@@ -111,6 +130,7 @@ export interface WinState {
   prevSnapshot: AppSnapshot | null;
   integrations: IntegrationStatus[];
   quiet: boolean;
+  archived: Session[];
 
   init: () => Promise<void>;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -131,6 +151,7 @@ export interface WinState {
   openDataDir: () => Promise<void>;
   refreshInfo: () => Promise<void>;
   loadIntegrations: () => Promise<void>;
+  loadArchived: () => Promise<void>;
   installIntegration: (agent: string) => Promise<void>;
   uninstallIntegration: (agent: string) => Promise<void>;
 }
@@ -152,6 +173,7 @@ export const useStore = create<WinState>()((set, get) => ({
   toast: null,
   integrations: [],
   quiet: false,
+  archived: [],
 
   init: async () => {
     if (initialized) return;
@@ -170,6 +192,16 @@ export const useStore = create<WinState>()((set, get) => ({
         savePrefs(prefs);
         set({ prefs });
       }
+      if (
+        backendPrefs &&
+        Array.isArray(backendPrefs.silent_rules) &&
+        get().prefs.silentRules.length === 0 &&
+        backendPrefs.silent_rules.length > 0
+      ) {
+        const prefs = { ...get().prefs, silentRules: normalizeRules(backendPrefs.silent_rules) };
+        savePrefs(prefs);
+        set({ prefs });
+      }
       await listeners.snapshot((next) => {
         set((state) => ({ snapshot: next, prevSnapshot: state.snapshot }));
       });
@@ -177,6 +209,8 @@ export const useStore = create<WinState>()((set, get) => ({
       await listeners.quiet((quiet) => set({ quiet }));
       const list = await api.getIntegrations();
       if (list) set({ integrations: list });
+      const archived = await api.getArchivedSessions();
+      if (archived) set({ archived });
     } else {
       set({
         snapshot: demoSnapshot(),
@@ -232,10 +266,10 @@ export const useStore = create<WinState>()((set, get) => ({
     const prefs = { ...get().prefs, ...patch };
     savePrefs(prefs);
     set({ prefs });
-    if (isTauri && !get().demo && ('notifications' in patch || 'lang' in patch)) {
+    if (isTauri && !get().demo && ('notifications' in patch || 'lang' in patch || 'silentRules' in patch)) {
       const backend = get().backendPrefs;
       void api
-        .setPrefs({ ...backend, notifications: prefs.notifications, language: prefs.lang })
+        .setPrefs({ ...backend, notifications: prefs.notifications, language: prefs.lang, silent_rules: prefs.silentRules })
         .then((saved) => {
           if (saved) set({ backendPrefs: saved });
         });
@@ -248,6 +282,7 @@ export const useStore = create<WinState>()((set, get) => ({
       panel_height: Math.max(420, Math.min(900, Math.round(prefs.panel_height))),
       notifications: prefs.notifications ?? get().backendPrefs.notifications ?? get().prefs.notifications,
       language: prefs.language ?? get().backendPrefs.language ?? get().prefs.lang,
+      silent_rules: prefs.silent_rules ?? get().backendPrefs.silent_rules ?? get().prefs.silentRules,
     };
     set({ backendPrefs: clean });
     if (get().demo) return;
@@ -293,11 +328,35 @@ export const useStore = create<WinState>()((set, get) => ({
     const state = get();
     if (state.demo) {
       if (!state.snapshot) return;
-      set({ snapshot: archived ? patchDemoSession(state.snapshot, sessionId, null) : state.snapshot });
+      if (archived) {
+        const target = state.snapshot.sessions.find((s) => s.id === sessionId);
+        if (!target) return;
+        set({
+          snapshot: patchDemoSession(state.snapshot, sessionId, null),
+          archived: [{ ...target, archived: true }, ...state.archived],
+        });
+      } else {
+        const target = state.archived.find((s) => s.id === sessionId);
+        if (!target) return;
+        const restored = { ...target, archived: false };
+        const sessions = [...state.snapshot.sessions, restored];
+        set({
+          archived: state.archived.filter((s) => s.id !== sessionId),
+          snapshot: {
+            ...state.snapshot,
+            sessions,
+            pending_total: sessions.reduce((n, s) => n + s.pending.length, 0),
+            revision: state.snapshot.revision + 1,
+            generated_at: Date.now(),
+          },
+        });
+      }
       return;
     }
     const snapshot = await api.archiveSession(sessionId, archived);
     if (snapshot) set((s) => ({ snapshot, prevSnapshot: s.snapshot }));
+    const list = await api.getArchivedSessions();
+    if (list) set({ archived: list });
   },
 
   dismissSession: async (sessionId) => {
@@ -338,7 +397,10 @@ export const useStore = create<WinState>()((set, get) => ({
         get().showToast(t('toast.jumpOpened'), 'success');
         break;
       case 'focused':
-        get().showToast(t('toast.jumpFocused'), 'success');
+        get().showToast(
+          result.via && result.via !== 'antigravity' ? t('toast.jumpFocusedTerminal') : t('toast.jumpFocused'),
+          'success',
+        );
         break;
       case 'unsupported':
       case 'not_found':
@@ -373,6 +435,12 @@ export const useStore = create<WinState>()((set, get) => ({
     if (get().demo) return;
     const list = await api.getIntegrations();
     if (list) set({ integrations: list });
+  },
+
+  loadArchived: async () => {
+    if (get().demo) return;
+    const list = await api.getArchivedSessions();
+    if (list) set({ archived: list });
   },
 
   installIntegration: async (agent) => {

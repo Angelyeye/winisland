@@ -319,6 +319,16 @@ impl Engine {
         snapshot
     }
 
+    /// Archived sessions for the "Archived" section of the UI (newest first).
+    /// They stay out of the live snapshot and never produce notifications.
+    pub fn archived_sessions(&self) -> Vec<Session> {
+        let inner = self.inner.lock().expect("engine lock poisoned");
+        let mut archived: Vec<Session> =
+            inner.state.sessions.values().filter(|session| session.archived).cloned().collect();
+        archived.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        archived
+    }
+
     // ---- Usage ------------------------------------------------------------
 
     /// Record a usage snapshot and evaluate alert thresholds. While alerts are
@@ -690,6 +700,26 @@ mod tests {
         assert!(engine.archive("missing", true).is_none());
         let snap = engine.dismiss("s1");
         assert!(snap.sessions.is_empty());
+    }
+
+    #[test]
+    fn archived_sessions_are_listed_restorable_and_hidden_from_snapshot() {
+        let engine = Engine::in_memory().unwrap();
+        engine.ingest(prompt("s1", "first task")).unwrap();
+        engine.ingest(prompt("s2", "second task")).unwrap();
+        assert!(engine.archived_sessions().is_empty());
+        engine.archive("s1", true).unwrap();
+        let archived = engine.archived_sessions();
+        assert_eq!(archived.len(), 1);
+        assert_eq!(archived[0].id, "s1");
+        assert!(archived[0].archived);
+        assert!(engine.snapshot().sessions.iter().all(|s| s.id != "s1"));
+        // Restoring brings the card back into the live snapshot and clears archived list.
+        engine.archive("s1", false).unwrap();
+        assert!(engine.archived_sessions().is_empty());
+        assert!(engine.snapshot().sessions.iter().any(|s| s.id == "s1"));
+        // Unknown ids are ignored.
+        assert!(engine.archive("missing", true).is_none());
     }
 
     #[test]

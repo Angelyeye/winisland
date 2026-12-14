@@ -66,6 +66,7 @@ export function SettingsPanel() {
   const [panelHeight, setPanelHeight] = useState(backend.panel_height);
   const [topOffset, setTopOffset] = useState(backend.top_offset);
   const [startup, setStartup] = useState(false);
+  const [ruleInput, setRuleInput] = useState('');
 
   useEffect(() => {
     setPanelHeight(backend.panel_height);
@@ -93,6 +94,18 @@ export function SettingsPanel() {
   };
 
   const setLanguage = (lang: Lang) => updatePrefs({ lang });
+
+  const addRule = () => {
+    const value = ruleInput.trim().slice(0, 80);
+    if (!value) return;
+    const exists = prefs.silentRules.some((rule) => rule.toLowerCase() === value.toLowerCase());
+    if (!exists) updatePrefs({ silentRules: [...prefs.silentRules, value] });
+    setRuleInput('');
+  };
+
+  const removeRule = (rule: string) => {
+    updatePrefs({ silentRules: prefs.silentRules.filter((item) => item !== rule) });
+  };
 
   const onStartup = async (next: boolean) => {
     setStartup(next);
@@ -175,6 +188,9 @@ export function SettingsPanel() {
             <span className="slider-value">{t('settings.px', { n: topOffset })}</span>
           </div>
         </Row>
+        <Row label={t('settings.hotkey')} hint={t('settings.hotkeyHint')}>
+          <span className="kbd">Ctrl + Alt + I</span>
+        </Row>
       </Section>
 
       <Section title={t('settings.display')}>
@@ -219,6 +235,52 @@ export function SettingsPanel() {
         <Row label={t('settings.startup')}>
           <Toggle checked={startup} onChange={(next) => void onStartup(next)} label={t('settings.startup')} />
         </Row>
+      </Section>
+
+      <Section title={t('settings.silentRules')}>
+        <div className="rules-edit">
+          <div className="set-note">
+            <Sparkle size={14} />
+            <span>{t('settings.silentRulesHint')}</span>
+          </div>
+          {prefs.silentRules.length > 0 ? (
+            <div className="rule-list">
+              {prefs.silentRules.map((rule) => (
+                <span className="rule-chip" key={rule}>
+                  {rule}
+                  <button
+                    type="button"
+                    className="rule-remove"
+                    title={rule}
+                    onClick={() => removeRule(rule)}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div className="rule-empty">{t('settings.silentRulesEmpty')}</div>
+          )}
+          <div className="rule-input-row">
+            <input
+              type="text"
+              className="input rule-input"
+              value={ruleInput}
+              placeholder={t('settings.silentRulesPlaceholder')}
+              onChange={(event) => setRuleInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  addRule();
+                }
+              }}
+            />
+            <button type="button" className="btn tiny primary" onClick={addRule} disabled={!ruleInput.trim()}>
+              {t('settings.silentRulesAdd')}
+            </button>
+          </div>
+        </div>
       </Section>
 
       <Section title={t('settings.integrations')}>
