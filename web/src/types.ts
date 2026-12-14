@@ -161,6 +161,15 @@ export interface JumpResult {
   via?: string;
 }
 
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  update_available: boolean;
+  url: string;
+  published_at?: string | null;
+  notes?: string | null;
+}
+
 export interface UiPrefs {
   top_offset: number;
   panel_height: number;

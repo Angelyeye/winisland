@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, isTauri } from '../api';
 import { useStore } from '../store';
-import type { AgentSource, IntegrationStatus, Lang } from '../types';
+import type { AgentSource, IntegrationStatus, Lang, UpdateInfo } from '../types';
 import { AgentBadge } from './Bits';
 import { Folder, Sparkle } from './Icons';
 
@@ -80,6 +80,10 @@ export function SettingsPanel() {
   const [topOffset, setTopOffset] = useState(backend.top_offset);
   const [startup, setStartup] = useState(false);
   const [ruleInput, setRuleInput] = useState('');
+  const [updateState, setUpdateState] = useState<{
+    phase: 'idle' | 'checking' | 'done' | 'error';
+    info?: UpdateInfo;
+  }>({ phase: 'idle' });
 
   useEffect(() => {
     setPanelHeight(backend.panel_height);
@@ -125,6 +129,29 @@ export function SettingsPanel() {
       void api.openExternal(url);
     } else {
       window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const checkUpdate = async () => {
+    setUpdateState({ phase: 'checking' });
+    if (demo) {
+      const version = info?.version ?? 'preview';
+      setUpdateState({
+        phase: 'done',
+        info: {
+          current: version,
+          latest: version,
+          update_available: false,
+          url: 'https://github.com/Angelyeye/winisland/releases',
+        },
+      });
+      return;
+    }
+    const result = await api.checkForUpdate();
+    if (result) {
+      setUpdateState({ phase: 'done', info: result });
+    } else {
+      setUpdateState({ phase: 'error' });
     }
   };
 
@@ -361,9 +388,38 @@ export function SettingsPanel() {
       <Section title={t('settings.about')}>
         <Row label={t('settings.version')}>
           <span className="set-value">
-            {info?.version ?? '0.4.1'}
+            {info?.version ?? '0.5.0'}
             {demo ? ' · preview' : ''}
           </span>
+        </Row>
+        <Row label={t('settings.update')} hint={t('settings.updateHint')}>
+          <div className="update-check">
+            {updateState.phase === 'done' && updateState.info &&
+              (updateState.info.update_available ? (
+                <button
+                  type="button"
+                  className="btn tiny primary"
+                  onClick={() => openLink(updateState.info!.url)}
+                >
+                  {t('settings.updateAvailable', { v: updateState.info.latest })}
+                </button>
+              ) : (
+                <span className="set-value update-ok">
+                  {t('settings.upToDate', { v: updateState.info.current })}
+                </span>
+              ))}
+            {updateState.phase === 'error' && (
+              <span className="set-value update-error">{t('settings.updateFailed')}</span>
+            )}
+            <button
+              type="button"
+              className="btn tiny"
+              onClick={() => void checkUpdate()}
+              disabled={updateState.phase === 'checking'}
+            >
+              {updateState.phase === 'checking' ? t('settings.checkingUpdate') : t('settings.checkUpdate')}
+            </button>
+          </div>
         </Row>
         <Row label={t('settings.links')}>
           <div className="link-row">

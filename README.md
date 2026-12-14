@@ -14,7 +14,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ## 现在能用什么
 
-> 当前版本 `0.4.1`（公开预览版）。核心链路已跑通并有 276 项自动测试覆盖；UI 与动效对齐 [vibeisland.app](https://vibeisland.app/zh/) 的像素终端风格。通知点击跳转、Windows Terminal 精确 tab、自动更新与代码签名等仍在补齐。
+> 当前版本 `0.5.0`（公开预览版）。核心链路已跑通并有 277 项自动测试覆盖；UI 与动效对齐 [vibeisland.app](https://vibeisland.app/zh/) 的像素终端风格。内置点击式版本更新检查；通知点击跳转、Windows Terminal 精确 tab、静默自动更新与代码签名等仍在补齐。
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
@@ -40,6 +40,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 | 全屏自动隐藏与静默 | ✅ 已实现 | 前台全屏应用时隐藏岛并暂停提示音/自动展开，退出后恢复 |
 | 安静时段与 Glance 完成模式 | ✅ 已实现 | 安静时段（可跨午夜）内不响铃、不自动展开、不发通知；Glance 模式下完成只显示淡绿色提示，不响铃/不弹通知 |
 | 静默规则 / 归档恢复 / 全局快捷键 / 会话切换器 | ✅ 已实现 | 关键词隐藏并静音（前后端一致）；「已归档」折叠区可恢复卡片；`Ctrl+Alt+I` 展开/收起；`Ctrl+Alt+O` 打开可搜索的快速跳转面板（↑↓ / Enter / Esc） |
+| 版本更新检查 | ✅ 已实现 | 设置 → 关于 → **检查更新**：仅在点击时访问 GitHub Releases `latest` 页面并跟随 302 重定向得到最新 tag（native-tls/SChannel，不消耗 API 配额、不受共享 IP 限流影响），显示「已是最新」或「发现 vX · 查看发布」并打开对应 Release；无后台自动联网 |
 | WSL、SSH Remote、Bark、扩展系统、自动更新 | 🚧 路线图 | 见 [ROADMAP.md](./docs/ROADMAP.md) |
 
 <p>
@@ -71,8 +72,8 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.4.1_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
-| `WinIsland-0.4.1-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
+| `WinIsland_0.5.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
+| `WinIsland-0.5.0-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
 
 系统要求：Windows 10 22H2+ / Windows 11 x64，WebView2 Runtime（Win11 内置）。
 当前为未签名预览版，SmartScreen 可能提示。安装后请按 [用户指南](./docs/USER_GUIDE.md) 在 **设置 → Agent 接入** 中连接 Codex / Antigravity，或按 [DSH 插件说明](./packages/dsh-plugin/README.md) 安装插件。
@@ -136,7 +137,7 @@ cargo build --release -p winisland -p winisland-hook
 
 # 或者一步到位：构建 helper sidecar + Tauri 壳 → NSIS 安装包 + 便携 zip
 pwsh scripts/prepare-release.ps1
-# 产物在 artifacts/：WinIsland_0.4.1_x64-setup.exe、WinIsland-0.4.1-windows-x64-portable.zip
+# 产物在 artifacts/：WinIsland_0.5.0_x64-setup.exe、WinIsland-0.5.0-windows-x64-portable.zip
 ```
 
 开发调试：
@@ -152,7 +153,7 @@ cargo run -p winisland
 运行测试：
 
 ```powershell
-cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（158 项，另有 4 个 ignored 夹具/实机测试）
+cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（159 项，另有 5 个 ignored 夹具/实机/联网测试）
 cd packages/dsh-plugin; node --test
 cd ../vscode-ext; node --test   # VS Code 跳转扩展（60 项）
 # 一次跑完前端构建 + Rust + 插件：pwsh scripts/check.ps1

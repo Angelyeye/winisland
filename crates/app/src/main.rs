@@ -335,6 +335,82 @@ fn open_external(url: String) -> bool {
     platform::shell_open(&url)
 }
 
+/// Public "latest release" page. GitHub answers with a redirect to
+/// `/releases/tag/<tag>`; using this route avoids the unauthenticated REST
+/// API's shared-IP rate limit (which quickly returns HTTP 403 on busy networks).
+const LATEST_RELEASE_URL: &str = "https://github.com/Angelyeye/winisland/releases/latest";
+
+#[derive(Debug, Clone, Serialize)]
+struct UpdateInfo {
+    current: String,
+    latest: String,
+    update_available: bool,
+    url: String,
+    published_at: Option<String>,
+    notes: Option<String>,
+}
+
+fn parse_version_tuple(text: &str) -> Option<(u64, u64, u64)> {
+    let core = text.trim().trim_start_matches(['v', 'V']).split(['-', '+']).next()?;
+    let mut parts = core.split('.').map(|part| part.parse::<u64>().ok());
+    let major = parts.next()??;
+    let minor = parts.next().flatten().unwrap_or(0);
+    let patch = parts.next().flatten().unwrap_or(0);
+    Some((major, minor, patch))
+}
+
+fn version_is_newer(latest: &str, current: &str) -> bool {
+    match (parse_version_tuple(latest), parse_version_tuple(current)) {
+        (Some(latest), Some(current)) => latest > current,
+        _ => false,
+    }
+}
+
+/// User-initiated update check against the project's public GitHub Releases.
+/// No automatic background requests are made; the caller only invokes this
+/// when the user clicks "Check for updates".
+fn check_for_update_blocking() -> Result<UpdateInfo, String> {
+    let tls = native_tls::TlsConnector::builder()
+        .build()
+        .map_err(|_| "could not initialise TLS".to_string())?;
+    let agent = ureq::AgentBuilder::new()
+        .tls_connector(std::sync::Arc::new(tls))
+        .timeout_connect(Duration::from_secs(5))
+        .timeout_read(Duration::from_secs(10))
+        .build();
+    let response = agent
+        .get(LATEST_RELEASE_URL)
+        .set("User-Agent", concat!("WinIsland/", env!("CARGO_PKG_VERSION")))
+        .call()
+        .map_err(|err| match err {
+            ureq::Error::Status(code, _) => format!("GitHub API returned HTTP {code}"),
+            ureq::Error::Transport(err) => format!("network request failed: {err}"),
+        })?;
+    // ureq follows the 302 redirect automatically; the final URL carries the tag.
+    let final_url = response.get_url().to_string();
+    let url = final_url.split(['?', '#']).next().unwrap_or("").to_string();
+    let raw_tag = url
+        .split("/releases/tag/")
+        .nth(1)
+        .map(|part| part.trim_end_matches('/').to_string())
+        .filter(|tag| !tag.is_empty() && tag != "latest")
+        .ok_or_else(|| "could not determine the latest release tag".to_string())?;
+    let latest = raw_tag.trim_start_matches(['v', 'V']).to_string();
+    if url.is_empty() || !url.starts_with("https://github.com/Angelyeye/winisland/releases/tag/") {
+        return Err("unexpected release redirect".to_string());
+    }
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let update_available = version_is_newer(&latest, &current);
+    Ok(UpdateInfo { current, latest, update_available, url, published_at: None, notes: None })
+}
+
+#[tauri::command]
+async fn check_for_update() -> Result<UpdateInfo, String> {
+    tokio::task::spawn_blocking(check_for_update_blocking)
+        .await
+        .map_err(|_| "update check task failed".to_string())?
+}
+
 #[tauri::command]
 fn set_startup_enabled(enabled: bool) -> bool {
     platform::set_startup(enabled)
@@ -727,6 +803,7 @@ fn main() {
             set_prefs,
             open_data_dir,
             open_external,
+            check_for_update,
             set_startup_enabled,
             get_startup_enabled,
             get_archived_sessions,
@@ -1020,6 +1097,34 @@ mod tests {
         let clean = UiPrefs { quiet_start_minute: 2000, quiet_end_minute: u32::MAX, ..UiPrefs::default() }.sanitized();
         assert_eq!(clean.quiet_start_minute, 2000 % 1440);
         assert_eq!(clean.quiet_end_minute, u32::MAX % 1440);
+    }
+
+    #[test]
+    fn update_version_comparison_and_parsing() {
+        assert_eq!(parse_version_tuple("v0.5.0"), Some((0, 5, 0)));
+        assert_eq!(parse_version_tuple("0.4.10"), Some((0, 4, 10)));
+        assert_eq!(parse_version_tuple("1.0"), Some((1, 0, 0)));
+        assert_eq!(parse_version_tuple("v0.6.0-rc.1"), Some((0, 6, 0)));
+        assert_eq!(parse_version_tuple("not-a-version"), None);
+        assert!(version_is_newer("v0.5.0", "0.4.1"));
+        assert!(version_is_newer("0.4.10", "0.4.9"));
+        assert!(version_is_newer("1.0", "0.9.9"));
+        assert!(!version_is_newer("0.4.1", "0.4.1"));
+        assert!(!version_is_newer("0.4.0", "0.4.1"));
+        assert!(!version_is_newer("garbage", "0.4.1"));
+    }
+
+    #[test]
+    #[ignore = "network: contacts the public GitHub Releases API"]
+    fn live_update_check_reads_latest_release() {
+        let info = check_for_update_blocking().expect("GitHub Releases API should be reachable");
+        assert!(!info.current.is_empty());
+        assert!(!info.latest.is_empty());
+        assert!(info.url.starts_with("https://github.com/Angelyeye/winisland/"));
+        println!(
+            "live update check: current={} latest={} available={}",
+            info.current, info.latest, info.update_available
+        );
     }
 
     #[test]

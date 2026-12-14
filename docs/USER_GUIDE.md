@@ -13,8 +13,8 @@ WinIsland 是 Windows 上的 AI 编程 Agent 控制岛：贴靠屏幕顶部、�
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.4.1_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
-| `WinIsland-0.4.1-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
+| `WinIsland_0.5.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
+| `WinIsland-0.5.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
 
 便携包内必须让 `winisland.exe` 与 `winisland-hook.exe` 保持在同一目录
 （安装 hooks 时要用后者）。首次启动后，屏幕顶部中央会出现一枚小岛，系统托盘
@@ -200,7 +200,12 @@ code --install-extension winisland-vscode-0.1.0.vsix
 - **显示**：是否显示模型名、输出速度。
 - **体验**：提示音、减弱动效、开机自启（写入当前用户 Run 注册表项）。
 - **Agent 接入**：见上文第 2 节。
-- **关于**：版本、协议版本、数据目录、本地服务端口与管道名；可一键打开数据目录。
+- **关于**：版本、**检查更新**、协议版本、数据目录、本地服务端口与管道名；可一键
+  打开数据目录，以及 GitHub 仓库 / 发布页 / 问题反馈链接。**检查更新**只在点击时
+  访问 GitHub Releases 最新版页面并跟随重定向得到最新 tag（不消耗 API 配额）：
+  已是最新时显示绿字「已是最新 vX」，有新版时显示
+  「发现 vX · 查看发布」按钮并打开对应 Release 页面；应用不会在后台自动联网检查
+  或静默安装更新。
 
 ### 托盘与快捷操作
 
@@ -250,6 +255,9 @@ code --install-extension winisland-vscode-0.1.0.vsix
 - WinIsland 不需要账号，没有默认遥测，不会上传对话内容。
 - 与 Agent 的全部通信都在本机：命名管道（当前用户）或 `127.0.0.1` 回环 HTTP
   （每次启动随机端口 + 64 位十六进制随机 token）。
+- 唯一可能的外部网络请求是你在 **设置 → 关于 → 检查更新** 手动触发的
+  `github.com/.../releases/latest` 查询（用于比较 GitHub Releases 最新版本）；不做遥测、不上传
+  会话或用量数据。
 - 数据保存在 `%LOCALAPPDATA%\WinIslandData\`：`state.db`（会话卡片、已决请求、用量
   快照）、设置、`prefs.json`、`logs/` 与 WebView2 缓存。可随时在设置页打开该
   目录或整体删除（删除前请退出应用）。

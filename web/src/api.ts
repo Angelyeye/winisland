@@ -9,6 +9,7 @@ import type {
   IntegrationStatus,
   JumpResult,
   Session,
+  UpdateInfo,
   UiPrefs,
 } from './types';
 
@@ -48,6 +49,7 @@ export const api = {
   setPrefs: (prefs: UiPrefs) => call<UiPrefs>('set_prefs', { prefs }),
   openDataDir: () => call<boolean>('open_data_dir'),
   openExternal: (url: string) => call<boolean>('open_external', { url }),
+  checkForUpdate: () => call<UpdateInfo | null>('check_for_update'),
   setStartupEnabled: (enabled: boolean) => call<boolean>('set_startup_enabled', { enabled }),
   getStartupEnabled: () => call<boolean>('get_startup_enabled'),
   getIntegrations: () => call<IntegrationStatus[]>('get_integrations'),

@@ -1518,6 +1518,22 @@ input[type='range']:focus-visible {
   background: rgba(94, 234, 212, 0.06);
 }
 
+.update-check {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.update-ok {
+  color: #6ee7b7;
+}
+
+.update-error {
+  color: #fca5a5;
+}
+
 /* ----------------------------------------------------------- integrations */
 
 .int-row + .int-row {

@@ -3,6 +3,31 @@
 All notable changes to WinIsland are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.5.0] — 2026-12-15
+
+### Added — user-initiated update check
+
+- **Check for updates** (Settings → About → Updates): a new Tauri command
+  `check_for_update` **only when the user clicks the button** (no background
+  polling, no silent install) requests
+  `https://github.com/Angelyeye/winisland/releases/latest` and follows the
+  302 redirect to `/releases/tag/<tag>` to learn the latest version. This
+  avoids the unauthenticated GitHub REST API's shared-IP rate limit (observed
+  HTTP 403 in real testing), returns current/latest version, availability and
+  the release page URL.
+- Rust implementation uses `ureq` + `native-tls` (Windows SChannel), with
+  connect/read timeouts (5 s / 10 s) and pure version comparison
+  (`v`-prefix, `major.minor[.patch]`, pre-release suffixes ignored). Network
+  or API errors surface as a friendly retry hint; only project GitHub URLs
+  from the API response are opened.
+- UI: About row shows a "Check for updates" button, a green "Up to date · vX"
+  state, or a white primary "vX available · View release" button that opens
+  the release page through the restricted `open_external` command. Demo mode
+  simulates an up-to-date result.
+- Tests: version parsing/comparison unit test plus an `#[ignore]` live probe
+  (verified redirect resolution: current 0.5.0 → latest tag 0.4.1 before the
+  0.5.0 release was published).
+
 ## [0.4.1] — 2026-12-15
 
 ### Changed — closer to Vibe Island's capsule and panel
