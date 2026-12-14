@@ -1,4 +1,4 @@
-# Windows 版 Vibe Island — 产品需求文档（PRD）
+﻿# Windows 版 Vibe Island — 产品需求文档（PRD）
 
 | 字段 | 内容 |
 |---|---|
@@ -251,7 +251,7 @@
 
 ## 9. 数据、隐私与合规
 
-- 本地数据目录：`%LOCALAPPDATA%/WinIsland/`（设置、SQLite、日志、缓存）；凭据放 Windows Credential Manager / DPAPI。
+- 本地数据目录：`%LOCALAPPDATA%/WinIslandData/`（设置、SQLite、日志、缓存）；凭据放 Windows Credential Manager / DPAPI。
 - 仅在本机处理 hooks、transcript、终端元数据；不主动上传。
 - 仅在用户开启后访问：各 provider 用量 API（直接本机到官方）、Bark 推送、更新检查。
 - 开源合规：Open Island 为 GPL-3.0，不复制其代码（除非产品整体 GPL）；Daozai 为 MIT，可复用并保留版权与许可声明；Vibe Island 仅作为行为基准，不逆向、不使用其资产与商标。

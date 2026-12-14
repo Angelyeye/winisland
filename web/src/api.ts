@@ -5,6 +5,8 @@ import type {
   AppSnapshot,
   DecideResult,
   DecisionPayload,
+  IntegrationActionResult,
+  IntegrationStatus,
   JumpResult,
   UiPrefs,
 } from './types';
@@ -44,6 +46,10 @@ export const api = {
   setPrefs: (prefs: UiPrefs) => call<UiPrefs>('set_prefs', { prefs }),
   openDataDir: () => call<boolean>('open_data_dir'),
   setStartupEnabled: (enabled: boolean) => call<boolean>('set_startup_enabled', { enabled }),
+  getStartupEnabled: () => call<boolean>('get_startup_enabled'),
+  getIntegrations: () => call<IntegrationStatus[]>('get_integrations'),
+  installIntegration: (agent: string) => call<IntegrationActionResult>('install_integration', { agent }),
+  uninstallIntegration: (agent: string) => call<IntegrationActionResult>('uninstall_integration', { agent }),
 };
 
 export const EVENTS = {

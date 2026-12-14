@@ -62,7 +62,7 @@ test('defaultConnectionFile 与 formatInstructions 的 Windows 路径输出', ()
   try {
     assert.equal(
       defaultConnectionFile({ LOCALAPPDATA: 'C:\\Users\\me\\AppData\\Local' }),
-      'C:\\Users\\me\\AppData\\Local\\WinIsland\\connection.json',
+      'C:\\Users\\me\\AppData\\Local\\WinIslandData\\connection.json',
     );
     const text = formatInstructions({ dest: 'C:\\Users\\me\\My Plugins\\岛仔 DSH 接入' });
     assert.match(text, /dsh plugin --profile web add "link:C:\\Users\\me\\My Plugins\\岛仔 DSH 接入"/);
@@ -255,13 +255,13 @@ test('prepare：缺少/非法连接文件、未知参数、缺少 --dest、--hel
   assert.equal(await fileExists(badJsonDest), false);
 });
 
-test('prepare：不传 --connection-file 时使用 %LOCALAPPDATA%\\WinIsland\\connection.json；相对 --dest 相对 cwd 解析', async (t) => {
+test('prepare：不传 --connection-file 时使用 %LOCALAPPDATA%\\WinIslandData\\connection.json；相对 --dest 相对 cwd 解析', async (t) => {
   const mock = await startMockWinisland();
   const dir = await makeTempDir();
   t.after(async () => { await mock.close(); await removeDir(dir); });
   const localAppData = join(dir, 'Local AppData');
-  await mkdir(join(localAppData, 'WinIsland'), { recursive: true });
-  const defaultFile = join(localAppData, 'WinIsland', 'connection.json');
+  await mkdir(join(localAppData, 'WinIslandData'), { recursive: true });
+  const defaultFile = join(localAppData, 'WinIslandData', 'connection.json');
   await writeConnectionFile(defaultFile, mock);
 
   const cwd = join(dir, 'work dir');

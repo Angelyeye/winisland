@@ -174,6 +174,44 @@ export interface AppInfo {
   pipe: string | null;
   platform: string;
   arch: string;
+  helper_path?: string | null;
+}
+
+export interface IntegrationCapabilities {
+  approvals: boolean;
+  questions: boolean;
+  plans: boolean;
+  usage: boolean;
+  jump: boolean;
+}
+
+export interface IntegrationStatus {
+  agent: string;
+  display_name: string;
+  detected: boolean;
+  executable?: string | null;
+  config_path: string;
+  config_exists: boolean;
+  installable: boolean;
+  installed: boolean;
+  up_to_date: boolean;
+  events: string[];
+  missing_events: string[];
+  outdated_events: string[];
+  other_handlers: number;
+  helper_path: string;
+  helper_exists: boolean;
+  needs_trust: boolean;
+  note?: string | null;
+  capabilities: IntegrationCapabilities;
+  managed_by: string;
+}
+
+export interface IntegrationActionResult {
+  ok: boolean;
+  message: string;
+  changed: boolean;
+  status?: IntegrationStatus | null;
 }
 
 export type Lang = 'zh' | 'en';

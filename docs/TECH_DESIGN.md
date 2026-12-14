@@ -1,4 +1,4 @@
-# Windows 版 Vibe Island — 技术方案
+﻿# Windows 版 Vibe Island — 技术方案
 
 | 字段 | 内容 |
 |---|---|
@@ -315,7 +315,7 @@ trait AgentAdapter {
 
 ## 11. 存储、日志、诊断
 
-- 目录：`%LOCALAPPDATA%/WinIsland/`（`settings.json`、`state.db`、`logs/`、`cache/`）。
+- 目录：`%LOCALAPPDATA%/WinIslandData/`（`settings.json`、`state.db`、`logs/`、`cache/`）。
 - 日志：tracing 滚动文件（10 MB × 5）；默认不含对话正文/路径之外的敏感数据；导出时脱敏。
 - 诊断导出：zip（版本、系统、DPI/显示器、adapter 健康、最近事件摘要、错误日志、脱敏配置）。
 

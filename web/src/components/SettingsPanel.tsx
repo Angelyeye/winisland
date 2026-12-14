@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { api } from '../api';
 import { useStore } from '../store';
-import type { Lang } from '../types';
+import type { AgentSource, IntegrationStatus, Lang } from '../types';
+import { AgentBadge } from './Bits';
 import { Folder, Sparkle } from './Icons';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -58,6 +60,8 @@ export function SettingsPanel() {
   const openDataDir = useStore((s) => s.openDataDir);
   const toggleStartup = useStore((s) => s.toggleStartup);
   const showToast = useStore((s) => s.showToast);
+  const integrations = useStore((s) => s.integrations);
+  const loadIntegrations = useStore((s) => s.loadIntegrations);
 
   const [panelHeight, setPanelHeight] = useState(backend.panel_height);
   const [topOffset, setTopOffset] = useState(backend.top_offset);
@@ -67,6 +71,19 @@ export function SettingsPanel() {
     setPanelHeight(backend.panel_height);
     setTopOffset(backend.top_offset);
   }, [backend.panel_height, backend.top_offset]);
+
+  useEffect(() => {
+    void loadIntegrations();
+    if (demo) return;
+    let alive = true;
+    void api.getStartupEnabled().then((value) => {
+      if (alive && value != null) setStartup(value);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const commit = (next?: { panelHeight?: number; topOffset?: number }) => {
     void commitBackendPrefs({
@@ -198,9 +215,16 @@ export function SettingsPanel() {
       </Section>
 
       <Section title={t('settings.integrations')}>
-        <div className="set-note">
-          <Sparkle size={14} />
-          <span>{t('settings.integrationsHint')}</span>
+        <div className="int-list">
+          {integrations.length === 0 && (
+            <div className="set-note">
+              <Sparkle size={14} />
+              <span>{t('settings.integrationsHint')}</span>
+            </div>
+          )}
+          {integrations.map((item) => (
+            <IntegrationRow key={item.agent} item={item} />
+          ))}
         </div>
       </Section>
 
@@ -235,6 +259,91 @@ export function SettingsPanel() {
           </>
         )}
       </Section>
+    </div>
+  );
+}
+
+function IntegrationRow({ item }: { item: IntegrationStatus }) {
+  const t = useStore((s) => s.t);
+  const installIntegration = useStore((s) => s.installIntegration);
+  const uninstallIntegration = useStore((s) => s.uninstallIntegration);
+  const [busy, setBusy] = useState(false);
+
+  const caps = item.capabilities;
+  const capLabels: string[] = [];
+  if (!caps.approvals && !caps.questions) capLabels.push(t('integration.cap.status'));
+  if (caps.approvals) capLabels.push(t('integration.cap.approvals'));
+  if (caps.questions) capLabels.push(t('integration.cap.questions'));
+  if (caps.usage) capLabels.push(t('integration.cap.usage'));
+  if (caps.jump) capLabels.push(t('integration.cap.jump'));
+
+  const stateLabel = item.installed
+    ? item.up_to_date
+      ? t('integration.upToDate')
+      : t('integration.updateAvailable')
+    : item.detected
+      ? t('integration.notInstalled')
+      : t('integration.notDetected');
+  const stateClass = item.installed ? (item.up_to_date ? 'ok' : 'warn') : item.detected ? 'muted' : 'dim';
+
+  const run = async (action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="int-row" data-agent={item.agent}>
+      <div className="int-head">
+        <AgentBadge agent={item.agent as AgentSource} size="sm" />
+        <span className="int-name">{item.display_name}</span>
+        <span className={`int-state state-${stateClass}`}>{stateLabel}</span>
+        <span className="spacer" />
+        {item.installable && item.installed && (
+          <button
+            type="button"
+            className="btn tiny ghost"
+            disabled={busy}
+            onClick={() => void run(() => uninstallIntegration(item.agent))}
+          >
+            {t('integration.uninstall')}
+          </button>
+        )}
+        {item.installable && !item.up_to_date && (
+          <button
+            type="button"
+            className="btn tiny primary"
+            disabled={busy || !item.helper_exists}
+            onClick={() => void run(() => installIntegration(item.agent))}
+          >
+            {busy ? t('integration.working') : item.installed ? t('integration.update') : t('integration.install')}
+          </button>
+        )}
+      </div>
+      <div className="int-chips">
+        {capLabels.map((label) => (
+          <span className="int-chip" key={label}>
+            {label}
+          </span>
+        ))}
+        {item.agent === 'antigravity' && <span className="int-chip native">{t('integration.nativeOnly')}</span>}
+        {item.other_handlers > 0 && (
+          <span className="int-chip dim">{t('integration.others', { n: item.other_handlers })}</span>
+        )}
+      </div>
+      {item.agent === 'dsh' && <div className="int-note">{t('integration.dshHint')}</div>}
+      {item.installable && !item.helper_exists && <div className="int-note warn">{t('integration.helperMissing')}</div>}
+      {item.needs_trust && <div className="int-note warn">{t('integration.codexTrust')}</div>}
+      {item.note && item.agent !== 'dsh' && <div className="int-note warn">{item.note}</div>}
+      {item.installable && (item.installed || item.config_exists) && (
+        <code className="int-path" title={item.config_path}>
+          {item.config_path}
+        </code>
+      )}
     </div>
   );
 }

@@ -21,6 +21,7 @@
     "category": "DeveloperTool",
     "shortDescription": "The Windows control island for AI coding agents",
     "longDescription": "WinIsland puts your AI coding agents on a top-edge island: live sessions, approvals, questions, plans, usage and one-click jump back. Supports Codex, Antigravity and DeepSeek Harness. Local-first and open source.",
+    "externalBin": ["binaries/winisland-hook"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -34,4 +35,3 @@
     }
   }
 }
-

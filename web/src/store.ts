@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { api, isTauri, listeners } from './api';
-import { demoSnapshot } from './demo';
+import { demoIntegrations, demoSnapshot } from './demo';
 import { normalizeLang, translate, type MessageKey } from './i18n';
 import { playSound, type SoundKind } from './sound';
 import type {
@@ -8,6 +8,7 @@ import type {
   AppSnapshot,
   DecideResult,
   DecisionPayload,
+  IntegrationStatus,
   JumpResult,
   LocalPrefs,
   Session,
@@ -107,6 +108,7 @@ export interface WinState {
   tab: Tab;
   toast: Toast | null;
   prevSnapshot: AppSnapshot | null;
+  integrations: IntegrationStatus[];
 
   init: () => Promise<void>;
   t: (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -126,6 +128,9 @@ export interface WinState {
   toggleStartup: (enabled: boolean) => Promise<boolean>;
   openDataDir: () => Promise<void>;
   refreshInfo: () => Promise<void>;
+  loadIntegrations: () => Promise<void>;
+  installIntegration: (agent: string) => Promise<void>;
+  uninstallIntegration: (agent: string) => Promise<void>;
 }
 
 let initialized = false;
@@ -143,6 +148,7 @@ export const useStore = create<WinState>()((set, get) => ({
   pinned: false,
   tab: 'sessions',
   toast: null,
+  integrations: [],
 
   init: async () => {
     if (initialized) return;
@@ -160,6 +166,8 @@ export const useStore = create<WinState>()((set, get) => ({
         set((state) => ({ snapshot: next, prevSnapshot: state.snapshot }));
       });
       await listeners.expanded((expanded) => set({ expanded }));
+      const list = await api.getIntegrations();
+      if (list) set({ integrations: list });
     } else {
       set({
         snapshot: demoSnapshot(),
@@ -167,7 +175,12 @@ export const useStore = create<WinState>()((set, get) => ({
         expanded: params.has('expanded'),
         tab: (params.get('tab') as Tab) || 'sessions',
         pinned: params.has('pinned'),
+        integrations: demoIntegrations(),
       });
+      const langParam = params.get('lang');
+      if (langParam === 'en' || langParam === 'zh') {
+        get().updatePrefs({ lang: langParam });
+      }
     }
     set({ ready: true });
   },
@@ -332,6 +345,66 @@ export const useStore = create<WinState>()((set, get) => ({
     if (get().demo) return;
     const info = await api.getAppInfo();
     if (info) set({ appInfo: info });
+  },
+
+  loadIntegrations: async () => {
+    if (get().demo) return;
+    const list = await api.getIntegrations();
+    if (list) set({ integrations: list });
+  },
+
+  installIntegration: async (agent) => {
+    const state = get();
+    const name = state.integrations.find((i) => i.agent === agent)?.display_name ?? agent;
+    if (state.demo) {
+      set({
+        integrations: state.integrations.map((item) =>
+          item.agent === agent
+            ? {
+                ...item,
+                installed: true,
+                up_to_date: true,
+                config_exists: true,
+                needs_trust: agent === 'codex',
+                events:
+                  agent === 'codex'
+                    ? ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'Interrupt', 'SessionEnd']
+                    : ['SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'Stop'],
+              }
+            : item,
+        ),
+      });
+      state.showToast(state.t('toast.integrationInstalled', { name }), 'success');
+      return;
+    }
+    const result = await api.installIntegration(agent);
+    if (!result) {
+      get().showToast(get().t('toast.integrationFailed'), 'error');
+      return;
+    }
+    get().showToast(result.message || (result.ok ? get().t('toast.integrationInstalled', { name }) : get().t('toast.integrationFailed')), result.ok ? 'success' : 'error');
+    await get().loadIntegrations();
+  },
+
+  uninstallIntegration: async (agent) => {
+    const state = get();
+    const name = state.integrations.find((i) => i.agent === agent)?.display_name ?? agent;
+    if (state.demo) {
+      set({
+        integrations: state.integrations.map((item) =>
+          item.agent === agent ? { ...item, installed: false, up_to_date: false, needs_trust: false, events: [] } : item,
+        ),
+      });
+      state.showToast(state.t('toast.integrationRemoved', { name }), 'success');
+      return;
+    }
+    const result = await api.uninstallIntegration(agent);
+    if (!result) {
+      get().showToast(get().t('toast.integrationFailed'), 'error');
+      return;
+    }
+    get().showToast(result.message || (result.ok ? get().t('toast.integrationRemoved', { name }) : get().t('toast.integrationFailed')), result.ok ? 'success' : 'error');
+    await get().loadIntegrations();
   },
 }));
 

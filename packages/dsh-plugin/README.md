@@ -1,4 +1,4 @@
-# WinIsland × DeepSeek Harness（DSH）插件
+﻿# WinIsland × DeepSeek Harness（DSH）插件
 
 `@winisland/dsh-plugin` 把 DeepSeek Harness 的会话活动送到 [WinIsland](../../README.md) 的 Windows 桌面上，并把你在 WinIsland 上的审批/回答决定写回正在运行的 DSH 会话。它是 DSH 的 Cordis Host 插件 + Web 客户端脚本，所有通信只走 `127.0.0.1` 回环地址。
 
@@ -31,33 +31,33 @@
 
 ### 方式二：手动生成并安装
 
-1. 启动 WinIsland（默认会在 `%LOCALAPPDATA%\WinIsland\connection.json` 写入 `{v:1,pid,port,token,pipe,started_at,version}`），同时确认 DSH 正在使用哪个 profile：Web 版通常是 `web`，桌面客户端通常是 `desktop`。
+1. 启动 WinIsland（默认会在 `%LOCALAPPDATA%\WinIslandData\connection.json` 写入 `{v:1,pid,port,token,pipe,started_at,version}`），同时确认 DSH 正在使用哪个 profile：Web 版通常是 `web`，桌面客户端通常是 `desktop`。
 2. 在仓库或任意目录用 Node.js 20+ 生成接入包（目标目录应不存在或为空）：
 
    ```powershell
    # 在 packages/dsh-plugin 目录下；--dest 可以换成任意本机路径
-   node .\prepare.mjs --dest "$env:LOCALAPPDATA\WinIsland\dsh-plugin"
+   node .\prepare.mjs --dest "$env:LOCALAPPDATA\WinIslandData\dsh-plugin"
 
    # 连接文件不在默认位置时：
-   node .\prepare.mjs --dest "$env:LOCALAPPDATA\WinIsland\dsh-plugin" --connection-file "D:\path\to\connection.json"
+   node .\prepare.mjs --dest "$env:LOCALAPPDATA\WinIslandData\dsh-plugin" --connection-file "D:\path\to\connection.json"
 
    # 目标目录非空时重新生成（只覆盖本工具生成的 7 个文件，不删除目录里的其他文件）：
-   node .\prepare.mjs --dest "$env:LOCALAPPDATA\WinIsland\dsh-plugin" --force
+   node .\prepare.mjs --dest "$env:LOCALAPPDATA\WinIslandData\dsh-plugin" --force
    ```
 
    `prepare.mjs` 会校验连接文件（`v === 1`、`port` 在 `1..65535`、`token` 为 64 位小写 hex），**不会**把 token 写入生成目录；它会打印下一步的安装命令。
 3. 把生成的目录作为本地 link 安装到实际 profile，然后重启该 profile（桌面客户端需完全退出后重开）：
 
    ```powershell
-   dsh plugin --profile web add "link:$env:LOCALAPPDATA\WinIsland\dsh-plugin"
+   dsh plugin --profile web add "link:$env:LOCALAPPDATA\WinIslandData\dsh-plugin"
    # 桌面客户端通常为 desktop：
-   dsh plugin --profile desktop add "link:$env:LOCALAPPDATA\WinIsland\dsh-plugin"
+   dsh plugin --profile desktop add "link:$env:LOCALAPPDATA\WinIslandData\dsh-plugin"
    ```
 
    然后重启 profile（桌面客户端完全退出后重开）。保持 DSH 页面打开，WinIsland 上的「回到会话」才能通过 relay 切回原会话；浏览器/桌面窗口是否被系统置于前台由系统窗口策略决定。
 4. 如果之后 WinIsland 重启并更换了端口/token，插件每次调用都会按 mtime 重新读取 `connection.json`，无需重装；如果重新执行了 `prepare.mjs` 换了 relay 端口/route，则需要重启 profile 使新的 `client.js`/`config.json` 生效。
 
-`--connection-file` 缺省为 `%LOCALAPPDATA%\WinIsland\connection.json`（`LOCALAPPDATA` 缺失时退回 `%USERPROFILE%\AppData\Local\WinIsland\connection.json`）。`--dest`/`--connection-file` 也可以用 `--dest=...` 形式；相对路径相对当前目录解析。
+`--connection-file` 缺省为 `%LOCALAPPDATA%\WinIslandData\connection.json`（`LOCALAPPDATA` 缺失时退回 `%USERPROFILE%\AppData\Local\WinIslandData\connection.json`）。`--dest`/`--connection-file` 也可以用 `--dest=...` 形式；相对路径相对当前目录解析。
 
 ## 能力
 
@@ -196,7 +196,7 @@ dsh plugin --profile web remove @winisland/dsh-plugin
 dsh plugin --profile desktop remove @winisland/dsh-plugin
 ```
 
-然后重启对应 profile。之后可删除 `prepare.mjs` 生成的目标目录（例如 `%LOCALAPPDATA%\WinIsland\dsh-plugin`）。停用/卸载后插件不再读取 `connection.json` 或发送任何事件；WinIsland 侧残留的待处理请求会在其 TTL 或 cancel 后过期。
+然后重启对应 profile。之后可删除 `prepare.mjs` 生成的目标目录（例如 `%LOCALAPPDATA%\WinIslandData\dsh-plugin`）。停用/卸载后插件不再读取 `connection.json` 或发送任何事件；WinIsland 侧残留的待处理请求会在其 TTL 或 cancel 后过期。
 
 ## 归属与许可
 

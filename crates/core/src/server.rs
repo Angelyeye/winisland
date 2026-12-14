@@ -1,4 +1,4 @@
-//! Local service surface of the core:
+﻿//! Local service surface of the core:
 //!
 //! * loopback HTTP on `127.0.0.1:<random>` with a per-install 64-hex token —
 //!   used by the DSH Cordis plugin, the UI layer and integration tests;
@@ -39,7 +39,7 @@ pub enum ServerError {
     Join(String),
 }
 
-/// Contents of `%LOCALAPPDATA%/WinIsland/connection.json`.
+/// Contents of `%LOCALAPPDATA%/WinIslandData/connection.json`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ConnectionInfo {
     pub v: u32,

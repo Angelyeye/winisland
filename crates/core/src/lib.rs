@@ -4,6 +4,7 @@
 //! the single session state reducer, SQLite persistence, the usage alert state
 //! machine and the local service surface (named pipe + loopback HTTP).
 
+pub mod adapters;
 pub mod engine;
 pub mod paths;
 pub mod protocol;

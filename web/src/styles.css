@@ -1810,6 +1810,130 @@ input[type='range']:focus-visible {
   outline-offset: 3px;
 }
 
+/* ------------------------------------------------------------- integrations */
+
+.int-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.int-row {
+  padding: 9px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.int-row + .int-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.int-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.int-name {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #eef2fd;
+  white-space: nowrap;
+}
+
+.int-state {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.int-state.state-ok {
+  color: #7ee9b7;
+  background: rgba(74, 222, 154, 0.1);
+  border-color: rgba(74, 222, 154, 0.2);
+}
+
+.int-state.state-warn {
+  color: #ffcf87;
+  background: rgba(255, 189, 89, 0.11);
+  border-color: rgba(255, 189, 89, 0.22);
+}
+
+.int-state.state-muted {
+  color: #aeb8d0;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.int-state.state-dim {
+  color: #7b869e;
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+.int-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 27px;
+}
+
+.int-chip {
+  font-size: 10px;
+  font-weight: 550;
+  color: #9fb0e0;
+  background: rgba(109, 139, 255, 0.09);
+  border: 1px solid rgba(109, 139, 255, 0.15);
+  padding: 1px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.int-chip.native {
+  color: #ffcf87;
+  background: rgba(255, 189, 89, 0.08);
+  border-color: rgba(255, 189, 89, 0.16);
+}
+
+.int-chip.dim {
+  color: #8d98b1;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.int-note {
+  margin-left: 27px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #9aa6c0;
+}
+
+.int-note.warn {
+  color: #e3b978;
+}
+
+.int-path {
+  margin-left: 27px;
+  align-self: flex-start;
+  max-width: calc(100% - 27px);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #8793ad;
+  background: rgba(4, 7, 14, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
 /* ------------------------------------------------------------------- toast */
 
 .toast {

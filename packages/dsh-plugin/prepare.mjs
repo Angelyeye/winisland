@@ -35,17 +35,17 @@ export const USAGE = [
   '',
   '选项：',
   '  --dest <目录>              生成接入包的目录（新目录或空目录；已存在且非空时需 --force）',
-  '  --connection-file <路径>   WinIsland connection.json；默认 %LOCALAPPDATA%\\WinIsland\\connection.json',
+  '  --connection-file <路径>   WinIsland connection.json；默认 %LOCALAPPDATA%\\WinIslandData\\connection.json',
   '  --force                    目标目录已存在时覆盖本工具生成的接入包文件',
   '  --help                     显示本说明',
 ].join('\n');
 
-/** 默认连接文件：%LOCALAPPDATA%\WinIsland\connection.json（Windows）。 */
+/** 默认连接文件：%LOCALAPPDATA%\WinIslandData\connection.json（Windows）。 */
 export function defaultConnectionFile(env = process.env) {
   const base = typeof env?.LOCALAPPDATA === 'string' && env.LOCALAPPDATA.trim().length > 0
     ? env.LOCALAPPDATA
     : join(homedir(), 'AppData', 'Local');
-  return join(base, 'WinIsland', 'connection.json');
+  return join(base, 'WinIslandData', 'connection.json');
 }
 
 /**

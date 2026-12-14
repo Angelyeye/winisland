@@ -13,4 +13,4 @@ Thumbs.db
 *.db
 *.db-shm
 *.db-wal
-
+/crates/app/binaries/*.exe

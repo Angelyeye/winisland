@@ -1,4 +1,4 @@
-import type { AppSnapshot, ApprovalInfo, PendingRequest, QuestionInfo, Session, UsageSnapshot } from './types';
+﻿import type { AppSnapshot, ApprovalInfo, IntegrationStatus, PendingRequest, QuestionInfo, Session, UsageSnapshot } from './types';
 
 // Demo data is only used when the renderer runs outside Tauri (vite preview /
 // browser screenshots). It lets contributors and screenshots exercise every
@@ -227,4 +227,72 @@ export function demoSnapshot(): AppSnapshot {
     usage,
     alert_settings: { enabled: true, thresholds: [80], notify_on_reset: true },
   };
+}
+
+export function demoIntegrations(): IntegrationStatus[] {
+  return [
+    {
+      agent: 'codex',
+      display_name: 'Codex',
+      detected: true,
+      executable: 'C:\\Users\\demo\\AppData\\Local\\Programs\\codex\\codex.exe',
+      config_path: 'C:\\Users\\demo\\.codex\\hooks.json',
+      config_exists: true,
+      installable: true,
+      installed: true,
+      up_to_date: true,
+      events: ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'Interrupt', 'SessionEnd'],
+      missing_events: [],
+      outdated_events: [],
+      other_handlers: 4,
+      helper_path: 'C:\\Program Files\\WinIsland\\winisland-hook.exe',
+      helper_exists: true,
+      needs_trust: true,
+      note: null,
+      capabilities: { approvals: true, questions: false, plans: false, usage: true, jump: true },
+      managed_by: 'hooks',
+    },
+    {
+      agent: 'antigravity',
+      display_name: 'Antigravity',
+      detected: true,
+      executable: 'C:\\Users\\demo\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe',
+      config_path: 'C:\\Users\\demo\\.gemini\\config\\hooks.json',
+      config_exists: false,
+      installable: true,
+      installed: false,
+      up_to_date: false,
+      events: [],
+      missing_events: [],
+      outdated_events: [],
+      other_handlers: 0,
+      helper_path: 'C:\\Program Files\\WinIsland\\winisland-hook.exe',
+      helper_exists: true,
+      needs_trust: false,
+      note: null,
+      capabilities: { approvals: false, questions: false, plans: false, usage: false, jump: true },
+      managed_by: 'hooks',
+    },
+    {
+      agent: 'dsh',
+      display_name: 'DeepSeek Harness',
+      detected: true,
+      executable: null,
+      config_path: 'C:\\Users\\demo\\AppData\\Local\\WinIslandData\\dsh-plugin',
+      config_exists: true,
+      installable: false,
+      installed: true,
+      up_to_date: true,
+      events: [],
+      missing_events: [],
+      outdated_events: [],
+      other_handlers: 0,
+      helper_path: 'C:\\Program Files\\WinIsland\\winisland-hook.exe',
+      helper_exists: true,
+      needs_trust: false,
+      note: null,
+      capabilities: { approvals: true, questions: true, plans: false, usage: false, jump: true },
+      managed_by: 'plugin',
+    },
+  ];
 }

@@ -8,6 +8,7 @@
 //! * forward snapshots to the React UI and execute user commands (decide, jump, ...);
 //! * tray icon, single instance, logging.
 
+mod integrations;
 mod platform;
 
 use serde::{Deserialize, Serialize};
@@ -183,6 +184,7 @@ fn get_app_info(state: State<'_, AppState>) -> serde_json::Value {
         "pipe": connection.as_ref().and_then(|c| c.get("pipe")).cloned(),
         "platform": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
+        "helper_path": integrations::resolve_helper_path().to_string_lossy(),
     })
 }
 
@@ -213,6 +215,30 @@ fn open_data_dir(state: State<'_, AppState>) -> bool {
 #[tauri::command]
 fn set_startup_enabled(enabled: bool) -> bool {
     platform::set_startup(enabled)
+}
+
+#[tauri::command]
+fn get_startup_enabled() -> bool {
+    platform::get_startup_enabled()
+}
+
+#[tauri::command]
+fn get_integrations(state: State<'_, AppState>) -> Vec<integrations::IntegrationStatus> {
+    integrations::all(&state.data_dir)
+}
+
+#[tauri::command]
+fn install_integration(state: State<'_, AppState>, agent: String) -> integrations::IntegrationActionResult {
+    let result = integrations::install(&agent, &state.data_dir);
+    tracing::info!(agent = %agent, ok = result.ok, changed = result.changed, message = %result.message, "install_integration");
+    result
+}
+
+#[tauri::command]
+fn uninstall_integration(state: State<'_, AppState>, agent: String) -> integrations::IntegrationActionResult {
+    let result = integrations::uninstall(&agent, &state.data_dir);
+    tracing::info!(agent = %agent, ok = result.ok, changed = result.changed, message = %result.message, "uninstall_integration");
+    result
 }
 
 // ---------------------------------------------------------------------------
@@ -329,7 +355,11 @@ fn main() {
             get_prefs,
             set_prefs,
             open_data_dir,
-            set_startup_enabled
+            set_startup_enabled,
+            get_startup_enabled,
+            get_integrations,
+            install_integration,
+            uninstall_integration
         ])
         .setup({
             let engine = engine.clone();
@@ -383,6 +413,34 @@ fn main() {
                         let effects = engine_tick.tick();
                         for effect in effects {
                             tracing::debug!(?effect, "engine tick effect");
+                        }
+                    }
+                });
+
+                // 3b. Codex usage from local rollout transcripts (read-only).
+                // Fires on start and then every 25 s; only new values are fed to
+                // the alert state machine so a static rollout never inflates
+                // "updated Xs ago".
+                let engine_usage = engine.clone();
+                tauri::async_runtime::spawn(async move {
+                    let codex_home = winisland_core::adapters::codex_hooks::default_codex_home();
+                    let mut interval = tokio::time::interval(Duration::from_secs(25));
+                    let mut last_key: Option<String> = None;
+                    loop {
+                        interval.tick().await;
+                        let now = winisland_core::protocol::now_ms();
+                        let Some(snapshot) =
+                            winisland_core::adapters::rollout::latest_codex_usage(&codex_home, now)
+                        else {
+                            continue;
+                        };
+                        let key = serde_json::to_string(&(&snapshot.windows, &snapshot.plan)).unwrap_or_default();
+                        if last_key.as_deref() != Some(key.as_str()) {
+                            last_key = Some(key);
+                            let alerts = engine_usage.usage_observe(snapshot);
+                            for alert in alerts {
+                                tracing::info!(?alert, "usage alert raised");
+                            }
                         }
                     }
                 });

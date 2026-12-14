@@ -193,3 +193,20 @@ pub fn set_startup(enabled: bool) -> bool {
     };
     status.map(|s| s.success()).unwrap_or(false)
 }
+
+/// Whether the current-user Run entry exists (best-effort query).
+pub fn get_startup_enabled() -> bool {
+    Command::new("reg")
+        .args([
+            "query",
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+            "/v",
+            "WinIsland",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}

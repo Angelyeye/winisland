@@ -3,7 +3,11 @@
 use crate::protocol::pipe_name_for;
 use std::path::{Path, PathBuf};
 
-/// Root data directory: `%LOCALAPPDATA%/WinIsland` (override: `WINISLAND_DATA_DIR`).
+/// Root data directory: `%LOCALAPPDATA%/WinIslandData` (override: `WINISLAND_DATA_DIR`).
+///
+/// Deliberately separate from the NSIS install directory
+/// (`%LOCALAPPDATA%\WinIsland`), so installing/updating/uninstalling the app
+/// never mixes binaries with user data.
 pub fn data_dir() -> PathBuf {
     if let Ok(custom) = std::env::var("WINISLAND_DATA_DIR") {
         if !custom.trim().is_empty() {
@@ -12,10 +16,10 @@ pub fn data_dir() -> PathBuf {
     }
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
         if !local.trim().is_empty() {
-            return PathBuf::from(local).join("WinIsland");
+            return PathBuf::from(local).join("WinIslandData");
         }
     }
-    std::env::temp_dir().join("WinIsland")
+    std::env::temp_dir().join("WinIslandData")
 }
 
 /// Identity string used to derive the per-user pipe name.

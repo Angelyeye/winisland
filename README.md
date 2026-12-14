@@ -1,4 +1,4 @@
-# WinIsland
+﻿# WinIsland
 
 **Windows 上的 AI 编程 Agent 控制岛** — 贴顶、轻快、不抢焦点，一眼看清所有等待处理的事。
 
@@ -10,7 +10,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ## 现在能用什么
 
-> 当前版本 `0.1.0`（开发版 / early alpha）。核心链路已经跑通并有自动测试覆盖，Codex / Antigravity 的一键安装与用量接入仍在补齐。
+> 当前版本 `0.1.0`（开发版 / early alpha）。核心链路已跑通并有自动测试覆盖；Antigravity / DSH 用量采集、通知与终端跳转桥仍在补齐。
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
@@ -22,13 +22,14 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 | 岛内提问（单选 / 多选 / 自填 / 多题向导） | ✅ 已实现 | 答案原样回写；支持延后提问 |
 | 计划审阅（Markdown + 反馈） | ✅ 已实现 | 审批 / 拒绝 / 附反馈 / 交回客户端 |
 | 完成摘要（安全 Markdown） | ✅ 已实现 | 长回复折叠展开；未读标记 |
-| 用量面板与阈值提醒状态机 | ✅ 核心与 UI 已实现 | 默认 80%、最多 6 档、100% 必报、重置提醒、每周期一次、重启不重放、锁屏/暂停延后（真实用量采集器接入中） |
+| 用量面板与阈值提醒状态机 | ✅ 已实现 | 默认 80%、最多 6 档、100% 必报、重置提醒、每周期一次、重启不重放；**Codex 5h/7d 已从本地 rollout 自动读取**；Antigravity/DSH 采集器进行中 |
 | 设置（中/英、面板、显示、提示音、减弱动效、开机自启、数据目录） | ✅ 已实现 | 中英双语、跟随系统字体的深色玻璃主题 |
 | 托盘 / 单实例 / 日志 / 开机自启 | ✅ 已实现 | 左键托盘切换展开，右键菜单可开数据目录或退出 |
+| Agent 集成管理（安装 / 更新 / 卸载 / 状态） | ✅ Codex、Antigravity | 设置页一键管理；保留其他用户 hooks、写前备份、拒绝改写含注释的配置；DSH 按插件流程安装 |
 | DSH 插件（事件 + 审批 + 提问 + 延后提问 + 跳回） | ✅ 已实现，58 项自动测试 | `packages/dsh-plugin`；真实 DSH profile 安装验证待做 |
-| Codex hooks（状态 + 原生审批往返） | ✅ 已实现，9 项 helper 测试 | 按 Codex Hooks 官方输出契约返回 allow/deny；安装器待做 |
-| Antigravity hooks（状态 + 只读提问提示） | ✅ 事件映射已实现 | Antigravity hooks 不支持回写决策，审批/回答保留在原生端，UI 如实呈现 |
-| 自动发现 / 用量采集（Codex rollout、Antigravity 配额、DSH 账本） | 🚧 进行中 | 协议、存储、告警与界面已就绪 |
+| Codex hooks（状态 + 原生审批往返） | ✅ 已实现，9 项 helper 测试 | 按 Codex Hooks 官方输出契约返回 allow/deny；需在 Codex `/hooks` 中信任 |
+| Antigravity hooks（状态 + 只读提问提示） | ✅ 已实现 | Antigravity hooks 不支持回写决策，审批/回答保留在原生端，UI 如实呈现 |
+| 自动发现 / 用量采集（Codex rollout、Antigravity 配额、DSH 账本） | 🚧 部分 | Codex rollout 解析已完成并在真机验证；Antigravity / DSH 采集器待接入 |
 | 精确跳转（Codex 深链 / DSH 页面定向 / 终端 tab / VS Code 扩展） | 🚧 部分 | Codex 深链、DSH 导航队列、Antigravity 窗口激活已实现；终端/IDE 桥与 VS Code 扩展进行中 |
 | Windows 通知 Toast、全屏自动隐藏、WSL、SSH Remote、Bark、扩展系统 | 🚧 路线图 | 见 [ROADMAP.md](./docs/ROADMAP.md) |
 
@@ -42,6 +43,18 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 </p>
 
 > 截图来自 UI 的演示数据预览（`web/` 的 `Preview` 模式），用于展示组件与布局。
+
+## 安装
+
+发布页提供两种 Windows x64 产物（由 `scripts/prepare-release.ps1` / GitHub Actions 生成）：
+
+| 产物 | 说明 |
+|---|---|
+| `WinIsland-0.1.0-x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
+| `WinIsland-0.1.0-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
+
+系统要求：Windows 10 22H2+ / Windows 11 x64，WebView2 Runtime（Win11 内置）。
+当前为未签名预览版，SmartScreen 可能提示。安装后请按 [用户指南](./docs/USER_GUIDE.md) 在 **设置 → Agent 接入** 中连接 Codex / Antigravity，或按 [DSH 插件说明](./packages/dsh-plugin/README.md) 安装插件。
 
 ## 架构一览
 
@@ -77,11 +90,13 @@ web/          React 19 + TypeScript + Vite + Zustand 界面（中 / 英）
 packages/
   dsh-plugin/ DeepSeek Harness Cordis 插件（host + relay + web client + 安装生成器，58 项测试）
   vscode-ext/ （规划中）终端跳转扩展
-docs/         PRD、技术方案、分期计划、参考与许可边界
-scripts/      gen_icons.py（原创图标生成）及后续构建脚本
+docs/         PRD、技术方案、分期计划、参考与许可边界、用户指南
+scripts/      gen_icons.py、check.ps1（本地全量检查）、prepare-release.ps1（安装包/便携包）
+.github/      CI（windows-latest）与 tag 触发的 Release 构建
 ```
 
 上游协议与开发细节见 [docs/TECH_DESIGN.md](./docs/TECH_DESIGN.md)；需求见 [docs/PRD.md](./docs/PRD.md)；路线见 [docs/ROADMAP.md](./docs/ROADMAP.md)；参考项目与使用边界见 [docs/REFERENCES.md](./docs/REFERENCES.md)。
+用户向文档见 [docs/USER_GUIDE.md](./docs/USER_GUIDE.md)；贡献方式见 [CONTRIBUTING.md](./CONTRIBUTING.md)；问题反馈与安全披露见 [SECURITY.md](./SECURITY.md)；版本记录见 [CHANGELOG.md](./CHANGELOG.md)；第三方归属见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。
 
 ## 从源码构建
 
@@ -97,6 +112,10 @@ npm run build
 cd ..
 cargo build --release -p winisland -p winisland-hook
 # 产物：target/release/winisland.exe、target/release/winisland-hook.exe
+
+# 或者一步到位：构建 helper sidecar + Tauri 壳 → NSIS 安装包 + 便携 zip
+pwsh scripts/prepare-release.ps1
+# 产物在 artifacts/：WinIsland-0.1.0-x64-setup.exe、WinIsland-0.1.0-windows-x64-portable.zip
 ```
 
 开发调试：
@@ -114,13 +133,14 @@ cargo run -p winisland
 ```powershell
 cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / helper
 cd packages/dsh-plugin; node --test
+# 一次跑完前端构建 + Rust + 插件：pwsh scripts/check.ps1
 ```
 
 > 说明：`crates/core` 的 SQLite 使用 bundled 静态编译；在很长的含空格工作区路径下若 MSVC 报 D8050，请保留根 `Cargo.toml` 中 `libsqlite3-sys` 的 `debug = false` 覆盖（仓库已内置）。
 
 ### 数据位置
 
-- 默认数据目录：`%LOCALAPPDATA%\WinIsland\`
+- 默认数据目录：`%LOCALAPPDATA%\WinIslandData\`
   - `state.db`：会话、已决请求、用量快照、告警状态、设置
   - `connection.json`：本地服务端口与 token（仅当前用户可读，插件使用）
   - `prefs.json`、`logs/`、`webview/`（WebView2 数据）
@@ -131,13 +151,13 @@ cd packages/dsh-plugin; node --test
 - **DeepSeek Harness**：见 [packages/dsh-plugin/README.md](./packages/dsh-plugin/README.md)。核心步骤：
   ```powershell
   cd packages/dsh-plugin
-  node prepare.mjs --dest "C:/WinIsland/dsh-plugin"
-  dsh plugin --profile web add "link:C:/WinIsland/dsh-plugin"
+  node prepare.mjs --dest "C:/WinIslandData/dsh-plugin"
+  dsh plugin --profile web add "link:C:/WinIslandData/dsh-plugin"
   # 重启对应 DSH profile
   ```
-  插件包会读取 `%LOCALAPPDATA%\WinIsland\connection.json`，无需手工填 token。审批、普通提问与延后提问可在岛内处理；范围授权、计划审阅与带 `intent` 的问题留在 DSH 原生端；跳回需要 DSH 页面打开。
-- **Codex**：`winisland-hook.exe` 已支持 Codex hooks 的全部事件映射与审批往返。Hook 安装/一键写入 `~/.codex/hooks.json` 的安装器正在开发；可先按 [docs/TECH_DESIGN.md](./docs/TECH_DESIGN.md) §8.1 的手工方式登记 hooks 并在 Codex `/hooks` 中信任。
-- **Antigravity**：事件映射（SessionStart / PreInvocation / PreToolUse / PostToolUse / Stop）已实现；Antigravity hooks 不能回写决策，审批与回答继续在 Antigravity 原生界面完成。安装器同 Codex，随「集成」面板一起补齐。
+  插件包会读取 `%LOCALAPPDATA%\WinIslandData\connection.json`，无需手工填 token。审批、普通提问与延后提问可在岛内处理；范围授权、计划审阅与带 `intent` 的问题留在 DSH 原生端；跳回需要 DSH 页面打开。
+- **Codex**：打开 **设置 → Agent 接入 → Codex → 安装**，WinIsland 会把托管条目合并进 `$CODEX_HOME/hooks.json`（保留其他 hooks、写前备份），随后在 Codex `/hooks` 或桌面版「设置 → Hooks」中信任条目。支持全部事件映射与 `PermissionRequest` 审批往返。
+- **Antigravity**：在 **设置 → Agent 接入 → Antigravity → 安装** 写入 `~/.gemini/config/hooks.json` 的 `winisland-antigravity` 命名定义并重启 Antigravity。Antigravity hooks 不能回写决策，审批与回答继续在 Antigravity 原生界面完成。
 
 ## 许可与归属
 
