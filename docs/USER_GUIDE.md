@@ -13,8 +13,8 @@ WinIsland 是 Windows 上的 AI 编程 Agent 控制岛：贴靠屏幕顶部、�
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.1.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
-| `WinIsland-0.1.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
+| `WinIsland_0.2.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，不需要管理员权限 |
+| `WinIsland-0.2.0-windows-x64-portable.zip` | 便携包，解压后运行 `WinIsland.exe` |
 
 便携包内必须让 `winisland.exe` 与 `winisland-hook.exe` 保持在同一目录
 （安装 hooks 时要用后者）。首次启动后，屏幕顶部中央会出现一枚小岛，系统托盘
@@ -164,8 +164,13 @@ code --install-extension winisland-vscode-0.1.0.vsix
   数据过期会标注「可能已过期」。
 - 顶部显示提醒规则：默认 80% 提醒，100% 必报，重置时提醒；每个窗口每个周期
   只提醒一次，重启不会重复提醒。
-- 目前 Codex 5h/7d 额度由本地 rollout 自动读取；Antigravity 与 DSH 的自动
-  采集器尚在接入中（协议、存储、告警与界面已就绪，可接受外部推送的用量数据）。
+- **Codex**：5h / 7d 额度由本地 rollout 自动读取（百分比进度条、重置倒计时）。
+- **DeepSeek Harness**：自动读取 DSH cost-tracker 插件的本地账本
+  （`$DSH_HOME/storages/cost-tracker-records.json`，默认 `~/.dsh/...`，只读），
+  显示滚动 **24h / 7d** 的 ¥ 花费、token 总量与调用次数；账本缺失或损坏时静默跳过。
+  花费类窗口没有百分比，不触发阈值告警。
+- **Antigravity**：配额采集器尚在接入中（协议、存储、告警与界面已就绪，可接受
+  外部推送的用量数据）。
 
 ### 设置页
 

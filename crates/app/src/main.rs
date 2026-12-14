@@ -327,6 +327,15 @@ fn open_data_dir(state: State<'_, AppState>) -> bool {
 }
 
 #[tauri::command]
+fn open_external(url: String) -> bool {
+    // Only the project's own GitHub pages may be opened through this command.
+    if !url.starts_with("https://github.com/Angelyeye/winisland") {
+        return false;
+    }
+    platform::shell_open(&url)
+}
+
+#[tauri::command]
 fn set_startup_enabled(enabled: bool) -> bool {
     platform::set_startup(enabled)
 }
@@ -717,6 +726,7 @@ fn main() {
             get_prefs,
             set_prefs,
             open_data_dir,
+            open_external,
             set_startup_enabled,
             get_startup_enabled,
             get_archived_sessions,
@@ -780,29 +790,46 @@ fn main() {
                     }
                 });
 
-                // 3b. Codex usage from local rollout transcripts (read-only).
-                // Fires on start and then every 25 s; only new values are fed to
-                // the alert state machine so a static rollout never inflates
-                // "updated Xs ago".
+                // 3b. Local usage sources (read-only): Codex rollout rate limits
+                // and the DeepSeek Harness cost-tracker ledger. Fires on start
+                // and every 25 s; only changed values are fed to the alert
+                // state machine so a static source never inflates "updated Xs ago".
                 let engine_usage = engine.clone();
                 tauri::async_runtime::spawn(async move {
                     let codex_home = winisland_core::adapters::codex_hooks::default_codex_home();
+                    let dsh_home = winisland_core::adapters::dsh_cost::default_dsh_home();
                     let mut interval = tokio::time::interval(Duration::from_secs(25));
-                    let mut last_key: Option<String> = None;
+                    let mut last_codex_key: Option<String> = None;
+                    let mut last_dsh_key: Option<String> = None;
                     loop {
                         interval.tick().await;
                         let now = winisland_core::protocol::now_ms();
-                        let Some(snapshot) =
+                        if let Some(snapshot) =
                             winisland_core::adapters::rollout::latest_codex_usage(&codex_home, now)
-                        else {
-                            continue;
-                        };
-                        let key = serde_json::to_string(&(&snapshot.windows, &snapshot.plan)).unwrap_or_default();
-                        if last_key.as_deref() != Some(key.as_str()) {
-                            last_key = Some(key);
-                            let alerts = engine_usage.usage_observe(snapshot);
-                            for alert in alerts {
-                                tracing::info!(?alert, "usage alert raised");
+                        {
+                            let key =
+                                serde_json::to_string(&(&snapshot.windows, &snapshot.plan)).unwrap_or_default();
+                            if last_codex_key.as_deref() != Some(key.as_str()) {
+                                last_codex_key = Some(key);
+                                let alerts = engine_usage.usage_observe(snapshot);
+                                for alert in alerts {
+                                    tracing::info!(?alert, "usage alert raised");
+                                }
+                            }
+                        }
+                        if let Some(snapshot) =
+                            winisland_core::adapters::dsh_cost::latest_dsh_usage(&dsh_home, now)
+                        {
+                            let key = serde_json::to_string(
+                                &snapshot.windows.iter().map(|w| w.detail.clone()).collect::<Vec<_>>(),
+                            )
+                            .unwrap_or_default();
+                            if last_dsh_key.as_deref() != Some(key.as_str()) {
+                                last_dsh_key = Some(key);
+                                let alerts = engine_usage.usage_observe(snapshot);
+                                for alert in alerts {
+                                    tracing::info!(?alert, "usage alert raised");
+                                }
                             }
                         }
                     }

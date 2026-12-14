@@ -47,6 +47,7 @@ if ($PortableOnly) {
 $version = (Get-Content (Join-Path $root 'crates/app/tauri.conf.json') -Raw | ConvertFrom-Json).version
 $artifacts = Join-Path $root 'artifacts'
 $stage = Join-Path $root 'target/portable/WinIsland'
+if (Test-Path $artifacts) { Get-ChildItem $artifacts -File | Remove-Item -Force }
 New-Item -ItemType Directory -Force $artifacts | Out-Null
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null

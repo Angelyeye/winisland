@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api } from '../api';
+import { api, isTauri } from '../api';
 import { useStore } from '../store';
 import type { AgentSource, IntegrationStatus, Lang } from '../types';
 import { AgentBadge } from './Bits';
@@ -118,6 +118,14 @@ export function SettingsPanel() {
 
   const removeRule = (rule: string) => {
     updatePrefs({ silentRules: prefs.silentRules.filter((item) => item !== rule) });
+  };
+
+  const openLink = (url: string) => {
+    if (isTauri) {
+      void api.openExternal(url);
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const onStartup = async (next: boolean) => {
@@ -353,9 +361,34 @@ export function SettingsPanel() {
       <Section title={t('settings.about')}>
         <Row label={t('settings.version')}>
           <span className="set-value">
-            {info?.version ?? '0.1.0'}
+            {info?.version ?? '0.2.0'}
             {demo ? ' · preview' : ''}
           </span>
+        </Row>
+        <Row label={t('settings.links')}>
+          <div className="link-row">
+            <button
+              type="button"
+              className="btn tiny ghost"
+              onClick={() => openLink('https://github.com/Angelyeye/winisland')}
+            >
+              {t('settings.linkRepo')}
+            </button>
+            <button
+              type="button"
+              className="btn tiny ghost"
+              onClick={() => openLink('https://github.com/Angelyeye/winisland/releases')}
+            >
+              {t('settings.linkReleases')}
+            </button>
+            <button
+              type="button"
+              className="btn tiny ghost"
+              onClick={() => openLink('https://github.com/Angelyeye/winisland/issues')}
+            >
+              {t('settings.linkIssues')}
+            </button>
+          </div>
         </Row>
         {!demo && info && (
           <>

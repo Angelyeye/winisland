@@ -47,6 +47,7 @@ export const api = {
   getPrefs: () => call<UiPrefs>('get_prefs'),
   setPrefs: (prefs: UiPrefs) => call<UiPrefs>('set_prefs', { prefs }),
   openDataDir: () => call<boolean>('open_data_dir'),
+  openExternal: (url: string) => call<boolean>('open_external', { url }),
   setStartupEnabled: (enabled: boolean) => call<boolean>('set_startup_enabled', { enabled }),
   getStartupEnabled: () => call<boolean>('get_startup_enabled'),
   getIntegrations: () => call<IntegrationStatus[]>('get_integrations'),

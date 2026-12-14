@@ -33,6 +33,13 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
   transcripts (read-only). The alert state machine supports a default 80 %
   tier, up to six tiers in 10–95 %, 100 % always, reset notices, at-most-once
   semantics and persistence across restarts.
+- **DeepSeek Harness usage/cost**: reads the cost-tracker plugin ledger at
+  `$DSH_HOME/storages/cost-tracker-records.json` (read-only) and shows rolling
+  24-hour / 7-day spend in CNY, token totals and call counts. Missing, empty
+  or corrupt ledgers are ignored; no percentage alerts fire for spend windows.
+- **About links**: the settings About section opens the GitHub repository,
+  Releases page and issue tracker through a restricted `open_external`
+  command (only `https://github.com/Angelyeye/winisland...` URLs allowed).
 - **Integrations page**: detects Codex / Antigravity / DeepSeek Harness,
   installs/updates/uninstalls WinIsland's managed hooks for Codex and
   Antigravity while preserving every other hook, backs up the previous config
@@ -92,8 +99,9 @@ agents. Supports Codex, Antigravity and DeepSeek Harness.
   Codex questions/plans are not available through hooks and remain native.
 - Antigravity cannot receive decisions through hooks; approvals and answers
   stay in the Antigravity UI. Only status, tool steps and completion appear.
-- Codex usage comes from local rollout files; Antigravity and DSH usage
-  collectors and multi-account switching are not wired yet.
+- Codex usage comes from local rollout files and DSH usage from the local
+  cost-tracker ledger; Antigravity quota collection and multi-account
+  switching are not wired yet.
 - Terminal/tab-precise jump bridges (Windows Terminal, VS Code extension) are
   partially available: the VS Code extension is included and Windows Terminal
   / WezTerm / conhost get app-level activation fallback, but selecting a

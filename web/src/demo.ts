@@ -1,4 +1,4 @@
-﻿import type { AppSnapshot, ApprovalInfo, IntegrationStatus, PendingRequest, QuestionInfo, Session, UsageSnapshot } from './types';
+import type { AppSnapshot, ApprovalInfo, IntegrationStatus, PendingRequest, QuestionInfo, Session, UsageSnapshot } from './types';
 
 // Demo data is only used when the renderer runs outside Tauri (vite preview /
 // browser screenshots). It lets contributors and screenshots exercise every
@@ -198,15 +198,14 @@ const usage: UsageSnapshot[] = [
   },
   {
     provider: 'dsh',
-    account: 'default',
-    plan: '按量计费',
+    account: 'local',
     windows: [
-      { label: '本轮会话', used_percent: 37, detail: '≈ ¥ 3.20 · 128k tokens' },
-      { label: '本月预算', used_percent: 54, resets_at: now + 16 * 24 * hour, detail: '¥ 54 / ¥ 100' },
+      { label: '24h', detail: '¥0.8600 · 4.2k tok · 7 calls' },
+      { label: '7d', detail: '¥2.75 · 48.8k tok · 23 calls' },
     ],
     fetched_at: now - 42_000,
-    ttl_ms: 180_000,
-    source: 'ledger',
+    ttl_ms: 60_000,
+    source: 'dsh-cost-tracker',
   },
   {
     provider: 'antigravity',

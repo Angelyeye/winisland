@@ -61,14 +61,16 @@ export function UsagePanel({ now }: { now: number }) {
                 const clamped = pct == null ? 0 : Math.max(0, Math.min(100, pct));
                 const level = pct == null ? 'none' : pct >= 100 ? 'full' : pct >= warnAt ? 'warn' : 'ok';
                 return (
-                  <div className={`uwin level-${level}`} key={win.label}>
+                  <div className={`uwin level-${level} ${pct == null ? 'uwin-raw' : ''}`} key={win.label}>
                     <div className="uwin-top">
                       <span className="uwin-label">{win.label}</span>
-                      <span className="uwin-pct">{pct == null ? '—' : `${Math.round(pct)}%`}</span>
+                      {pct != null && <span className="uwin-pct">{`${Math.round(pct)}%`}</span>}
                     </div>
-                    <div className="ubar" role="progressbar" aria-valuenow={Math.round(clamped)} aria-valuemin={0} aria-valuemax={100}>
-                      <div className="ubar-fill" style={{ width: `${clamped}%` }} />
-                    </div>
+                    {pct != null && (
+                      <div className="ubar" role="progressbar" aria-valuenow={Math.round(clamped)} aria-valuemin={0} aria-valuemax={100}>
+                        <div className="ubar-fill" style={{ width: `${clamped}%` }} />
+                      </div>
+                    )}
                     <div className="uwin-foot">
                       <span className="uwin-detail">{win.detail ?? ''}</span>
                       <span className="uwin-reset">{countdown(win.resets_at, now, t)}</span>

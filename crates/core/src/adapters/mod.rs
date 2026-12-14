@@ -9,6 +9,7 @@
 
 pub mod antigravity_hooks;
 pub mod codex_hooks;
+pub mod dsh_cost;
 pub mod rollout;
 
 use serde::{Deserialize, Serialize};

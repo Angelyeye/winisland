@@ -1589,6 +1589,30 @@ textarea.input {
   white-space: nowrap;
 }
 
+.uwin-raw {
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.uwin-raw .uwin-top {
+  margin-bottom: 3px;
+}
+
+.uwin-raw .uwin-foot {
+  margin-top: 0;
+  font-size: 11.5px;
+  color: #c4cee9;
+  font-variant-numeric: tabular-nums;
+}
+
+.uwin-raw .uwin-detail {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
 /* ---------------------------------------------------------------- settings */
 
 .settings-panel {
@@ -2098,6 +2122,13 @@ input[type='range']:focus-visible {
 
 .rule-input-row .btn {
   height: 29px;
+}
+
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
 }
 
 .time-input {

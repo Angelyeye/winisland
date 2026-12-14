@@ -14,7 +14,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ## 现在能用什么
 
-> 当前版本 `0.1.0`（开发版 / early alpha）。核心链路已跑通并有自动测试覆盖；Antigravity / DSH 用量采集、通知与终端跳转桥仍在补齐。
+> 当前版本 `0.2.0`（公开预览版）。核心链路已跑通并有 261 项自动测试覆盖；Antigravity 配额采集、通知点击跳转、Windows Terminal 精确 tab 等仍在补齐。
 
 | 能力 | 状态 | 说明 |
 |---|---|---|
@@ -26,14 +26,14 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 | 岛内提问（单选 / 多选 / 自填 / 多题向导） | ✅ 已实现 | 答案原样回写；支持延后提问 |
 | 计划审阅（Markdown + 反馈） | ✅ 已实现 | 审批 / 拒绝 / 附反馈 / 交回客户端 |
 | 完成摘要（安全 Markdown） | ✅ 已实现 | 长回复折叠展开；未读标记 |
-| 用量面板与阈值提醒状态机 | ✅ 已实现 | 默认 80%、最多 6 档、100% 必报、重置提醒、每周期一次、重启不重放；**Codex 5h/7d 已从本地 rollout 自动读取**；Antigravity/DSH 采集器进行中 |
+| 用量面板与阈值提醒状态机 | ✅ 已实现 | 默认 80%、最多 6 档、100% 必报、重置提醒、每周期一次、重启不重放；**Codex 5h/7d 额度从本地 rollout 自动读取**，**DSH 24h/7d 花费与 token 从本地 cost-tracker 账本自动读取**；Antigravity 配额采集进行中 |
 | 设置（中/英、面板、显示、提示音、系统通知、减弱动效、开机自启、数据目录） | ✅ 已实现 | 中英双语、跟随系统字体的深色玻璃主题 |
 | 托盘 / 单实例 / 日志 / 开机自启 | ✅ 已实现 | 左键托盘切换展开，右键菜单可开数据目录或退出 |
 | Agent 集成管理（安装 / 更新 / 卸载 / 状态） | ✅ Codex、Antigravity | 设置页一键管理；保留其他用户 hooks、写前备份、拒绝改写含注释的配置；DSH 按插件流程安装 |
 | DSH 插件（事件 + 审批 + 提问 + 延后提问 + 跳回） | ✅ 已实现，58 项自动测试 | `packages/dsh-plugin`；真实 DSH profile 安装验证待做 |
 | Codex hooks（状态 + 原生审批往返） | ✅ 已实现，9 项 helper 测试 | 按 Codex Hooks 官方输出契约返回 allow/deny；需在 Codex `/hooks` 中信任 |
 | Antigravity hooks（状态 + 只读提问提示） | ✅ 已实现 | Antigravity hooks 不支持回写决策，审批/回答保留在原生端，UI 如实呈现 |
-| 自动发现 / 用量采集（Codex rollout、Antigravity 配额、DSH 账本） | 🚧 部分 | Codex rollout 解析已完成并在真机验证；Antigravity / DSH 采集器待接入 |
+| 自动发现 / 用量采集（Codex rollout、Antigravity 配额、DSH 账本） | 🚧 部分 | Codex rollout 与 DSH cost-tracker 账本解析均已完成并真机验证（DSH 显示滚动 24h/7d 的 ¥ 花费、token 数与调用次数）；Antigravity 配额采集待接入 |
 | 精确跳转（Codex 深链 / DSH 页面定向 / VS Code 系列终端 / Antigravity / 终端回退） | ✅ 已实现，60 项扩展测试 | VS Code 系列集成终端通过 [VS Code 扩展](./packages/vscode-ext/README.md) 回到对应终端（按 `VSCODE_IPC_HOOK_CLI` 路由窗口）；Windows Terminal / WezTerm / conhost 提供应用级终端激活回退；Windows Terminal 精确 tab 桥待做 |
 | Windows 系统通知 Toast | ✅ 已实现 | 新审批/提问/计划、任务完成、出错时发送；可在设置关闭；中英文案跟随语言 |
 | 全屏自动隐藏与静默 | ✅ 已实现 | 前台全屏应用时隐藏岛并暂停提示音/自动展开，退出后恢复 |
@@ -60,8 +60,8 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 | 产物 | 说明 |
 |---|---|
-| `WinIsland_0.1.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
-| `WinIsland-0.1.0-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
+| `WinIsland_0.2.0_x64-setup.exe` | NSIS 安装器，按当前用户安装，无需管理员权限 |
+| `WinIsland-0.2.0-windows-x64-portable.zip` | 便携包，解压即用（`winisland.exe` 与 `winisland-hook.exe` 保持同目录） |
 
 系统要求：Windows 10 22H2+ / Windows 11 x64，WebView2 Runtime（Win11 内置）。
 当前为未签名预览版，SmartScreen 可能提示。安装后请按 [用户指南](./docs/USER_GUIDE.md) 在 **设置 → Agent 接入** 中连接 Codex / Antigravity，或按 [DSH 插件说明](./packages/dsh-plugin/README.md) 安装插件。
@@ -93,7 +93,7 @@ WinIsland 把 **Codex**、**Antigravity**、**DeepSeek Harness（DSH）** 的会
 
 ```
 crates/
-  core/       协议、reducer、SQLite、用量告警、engine、适配器、HTTP/命名管道服务（Rust，120 项单测）
+  core/       协议、reducer、SQLite、用量告警、engine、适配器、HTTP/命名管道服务（Rust，126 项单测）
   helper/     winisland-hook.exe：Codex / Antigravity hooks 桥（无控制台窗口，fail-open）
   app/        Tauri 2 桌面壳：灵动岛窗口、托盘、单实例、系统通知、全屏隐藏、全局快捷键、安静时段、终端回退、命令、日志（8 项集成测试）
 web/          React 19 + TypeScript + Vite + Zustand 界面（中 / 英）
@@ -125,7 +125,7 @@ cargo build --release -p winisland -p winisland-hook
 
 # 或者一步到位：构建 helper sidecar + Tauri 壳 → NSIS 安装包 + 便携 zip
 pwsh scripts/prepare-release.ps1
-# 产物在 artifacts/：WinIsland_0.1.0_x64-setup.exe、WinIsland-0.1.0-windows-x64-portable.zip
+# 产物在 artifacts/：WinIsland_0.2.0_x64-setup.exe、WinIsland-0.2.0-windows-x64-portable.zip
 ```
 
 开发调试：
@@ -141,7 +141,7 @@ cargo run -p winisland
 运行测试：
 
 ```powershell
-cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（137 项）
+cargo test --workspace          # Rust：协议 / reducer / 存储 / 用量 / 服务 / 适配器 / helper / 集成（143 项）
 cd packages/dsh-plugin; node --test
 cd ../vscode-ext; node --test   # VS Code 跳转扩展（60 项）
 # 一次跑完前端构建 + Rust + 插件：pwsh scripts/check.ps1
